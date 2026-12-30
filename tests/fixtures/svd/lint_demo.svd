@@ -19,7 +19,11 @@
       <baseAddress>0x40004000</baseAddress>
       <addressBlock><offset>0</offset><size>0x400</size><usage>registers</usage></addressBlock>
       <registers>
-        <register><name>DR</name><addressOffset>0x0</addressOffset><size>32</size><access>read-write</access></register>
+        <!-- The constraint refers to write values that the register never supplies. -->
+        <register>
+          <name>DR</name><addressOffset>0x0</addressOffset><size>32</size><access>read-write</access>
+          <writeConstraint><useEnumeratedValues>true</useEnumeratedValues></writeConstraint>
+        </register>
       </registers>
     </peripheral>
     <peripheral>

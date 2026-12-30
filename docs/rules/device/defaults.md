@@ -8,11 +8,14 @@ the rule below is unchanged.
 
 A register can omit `size`, `access`, `resetValue`, and `resetMask` and take
 them from an enclosing element. regforge resolves this once before emission, so
-writers read finished values. It is the last of the three resolution passes,
-after array expansion and `derivedFrom`, so a derived peripheral's copied
+writers read finished values. Defaults run after array expansion, `derivedFrom`,
+alternate resolution and register naming, so a derived peripheral's copied
 registers resolve under the derived peripheral's own chain.
 
 Code: `regforge/resolve.py`. Tests: `tests/resolve/test_defaults.py`.
+
+Fields take their register's [write constraint](peripheral/register/side-effects.md#write-constraints)
+unless they declare one of their own. A field's declaration replaces the entire default.
 
 ## Rule 1: the inheritance chain
 

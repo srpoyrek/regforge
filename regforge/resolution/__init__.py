@@ -24,7 +24,7 @@ read does are in ``register/``::
       device/                  AccessResolution
         peripheral/
           register/            BitResolution, DataTypeResolution, ModifiedWriteValuesResolution,
-                               ReadActionResolution
+                               ReadActionResolution, WriteConstraintResolution
             field/             FieldResolution
               enum_set/        EnumSetResolution, EnumUsageResolution, EnumeratedValueResolution
 
@@ -59,5 +59,8 @@ from regforge.resolution.device.peripheral.register.modified_write_values import
 )
 from regforge.resolution.device.peripheral.register.read_action import (
     ReadActionResolution as ReadActionResolution,
+)
+from regforge.resolution.device.peripheral.register.write_constraint import (
+    WriteConstraintResolution as WriteConstraintResolution,
 )
 from regforge.resolution.placeholder import is_placeholder_name as is_placeholder_name

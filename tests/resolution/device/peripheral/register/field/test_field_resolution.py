@@ -15,6 +15,7 @@ from regforge.ir import (
     Field,
     ModifiedWriteValues,
     ReadAction,
+    WriteConstraint,
 )
 from regforge.resolution import (
     BitResolution,
@@ -549,3 +550,33 @@ def test_the_field_class_knows_nothing_above_a_field():
     source = inspect.getsource(field_module)
     for above in ("Register", "Peripheral", "Cluster", "Device"):
         assert above not in source
+
+
+@pytest.mark.parametrize("usage", [EnumUsage.WRITE, EnumUsage.READ_WRITE, EnumUsage.READ])
+def test_enum_constraints_follow_the_write_direction(usage):
+    field = Field(
+        "MODE",
+        0,
+        2,
+        write_constraint=WriteConstraint(use_enumerated_values=True),
+        enum_sets=[EnumSet([EnumeratedValue("ON", 1)], usage=usage)],
+    )
+    findings = _res(field).findings()
+    if usage is EnumUsage.READ:
+        assert len(findings) == 1
+        assert "P.R.MODE: writeConstraint useEnumeratedValues" in findings[0].message
+    else:
+        assert findings == []
+
+
+def test_a_copied_field_checks_the_constraint_against_its_own_width():
+    field = Field(
+        "MODE0",
+        0,
+        2,
+        expanded_from="MODE%s",
+        write_constraint=WriteConstraint(minimum=0, maximum=4),
+    )
+    (finding,) = FieldResolution.check_all([_res(field)])
+    assert finding.severity is Severity.ERROR
+    assert finding.message == "P.R.MODE0: writeConstraint range 0..4 does not fit in 2 bits"

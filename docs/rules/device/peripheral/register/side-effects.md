@@ -1,6 +1,6 @@
 # Side-effect rules
 
-**Read from:** [`modifiedWriteValues`, `readAction`, `protection`](../../../formats/svd.md#kept-not-yet-acted-on) &nbsp;·&nbsp; **Emitted as:** a finding on the command line (the [C header](../../../targets/c.md) does not use these settings yet)
+**Read from:** [`modifiedWriteValues`, `readAction`, `writeConstraint`, `protection`](../../../formats/svd.md#kept-not-yet-acted-on) &nbsp;·&nbsp; **Emitted as:** a finding on the command line (the [C header](../../../targets/c.md) does not use these settings yet)
 
 Add an input format or an output target and only those two links change;
 the rule below is unchanged.
@@ -15,12 +15,15 @@ does the same for a register.
 
 - `ModifiedWriteValuesResolution` is a write behaviour.
 - `ReadActionResolution` is a read action.
+- `WriteConstraintResolution` checks which values a write may use.
 
-Code: `regforge/resolution/device/peripheral/register/modified_write_values.py`, `regforge/resolution/device/peripheral/register/read_action.py`,
+Code: `regforge/resolution/device/peripheral/register/write_constraint.py`,
+`regforge/resolution/device/peripheral/register/modified_write_values.py`, `regforge/resolution/device/peripheral/register/read_action.py`,
 `regforge/resolution/device/peripheral/register/field/field.py` (`effects`, `effect_findings`),
 `regforge/resolution/collector.py`, `regforge/ir/device/peripheral/register/modified_write_values.py`,
 `regforge/ir/device/peripheral/register/read_action.py`, `regforge/ir/device/access.py`.
-Tests: `tests/resolution/device/peripheral/register/test_modified_write_values_resolution.py`,
+Tests: `tests/resolution/device/peripheral/register/test_write_constraint_resolution.py`,
+`tests/resolution/device/peripheral/register/test_modified_write_values_resolution.py`,
 `tests/resolution/device/peripheral/register/test_read_action_resolution.py`,
 `tests/resolution/device/peripheral/register/field/test_field_resolution.py`, `tests/resolution/test_collector.py`.
 
@@ -91,6 +94,28 @@ The survey says these are normal, so no rule flags them:
 | a field and its register both giving a write behaviour, or both a read action | 24 each |
 | a field with both a write behaviour and a read action | 895 |
 
+## Write constraints
+
+A [CMSIS-SVD write constraint](https://open-cmsis-pack.github.io/svd-spec/main/elem_registers.html#elem_writeConstraint)
+selects one of three forms. A register supplies the default for its fields. A field can
+replace the whole constraint, including by explicitly setting a flag to false.
+
+| Form | What regforge checks |
+|---|---|
+| `range` | Both bounds must be present and fit the unsigned width. The minimum may equal the maximum. |
+| `writeAsRead` | When true, the access must allow both reading and writing. The last value read is only known at runtime. |
+| `useEnumeratedValues` | When true, the field needs an explicit value or pattern in its write set, falling back to the read-write set. A catch-all alone supplies no explicit value. |
+
+An empty constraint, mixed forms, missing bounds, a reversed range or values outside
+the available bits produce an `ERROR`. A restriction on a read-only element, a required
+read on a write-only element, or missing write values produce a `WARNING`. A register
+with fields leaves the enum check to each field after overrides. A register without
+fields has no enum set to supply those values.
+
+For example, a two-bit `MODE` field can hold 0 through 3. A range of 0 through 4
+produces `P.CTRL.MODE: writeConstraint range 0..4 does not fit in 2 bits`. Findings
+appear on the command line. HTML generation continues and shows the declared limits.
+
 ## Protection
 
 `<protection>` says which accesses may reach an element: `s` needs secure permission, `n`
@@ -122,6 +147,5 @@ The rules report 18 findings in 5 files: 16 write behaviours beside a read-only 
 
 ## Not here yet
 
-These stay in their present place until their own element is converted: a write
-constraint against the access and the enumerated values, the register as a class of its
-own, and handing `protection` down the chain with the other defaults.
+The register still needs its own resolution class. Passing `protection` down the
+chain with the other defaults also remains open.

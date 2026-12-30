@@ -334,3 +334,25 @@ def test_a_data_type_of_another_width_is_warned_about_on_the_command_line(tmp_pa
     assert main([str(svd), "--no-provenance"]) == ExitCode.OK
     err = capsys.readouterr().err
     assert "warn: TIM.CTRL: dataType uint16_t is 16 bits wide, but the register is 8 bits" in err
+
+
+def test_a_bad_inherited_constraint_reports_the_field_and_still_writes_html(tmp_path, capsys):
+    svd = tmp_path / "chip.svd"
+    svd.write_text(
+        "<device><name>D</name><access>read-write</access><peripherals>"
+        "<peripheral><name>P</name><registers><register><name>CTRL</name>"
+        "<writeConstraint><useEnumeratedValues>true</useEnumeratedValues></writeConstraint>"
+        "<fields><field><name>MODE</name><bitRange>[1:0]</bitRange></field>"
+        "<field><name>COUNT</name><bitRange>[3:2]</bitRange>"
+        "<writeConstraint><range><minimum>1</minimum><maximum>3</maximum></range></writeConstraint>"
+        "</field></fields></register></registers></peripheral></peripherals></device>",
+        encoding="utf-8",
+    )
+    target = tmp_path / "chip.html"
+    assert main([str(svd), "-o", str(target)]) == ExitCode.OK
+    stderr = capsys.readouterr().err
+    assert stderr.count("writeConstraint") == 1
+    assert "P.CTRL.MODE: writeConstraint useEnumeratedValues" in stderr
+    html = target.read_text(encoding="utf-8")
+    assert "valid values 1 to 3" in html
+    assert "only the listed values may be written" in html

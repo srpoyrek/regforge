@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from regforge.finding import Finding, Severity
-from regforge.ir import Access, Field
+from regforge.ir import Access, EnumUsage, Field
 from regforge.resolution.base import Resolution
 from regforge.resolution.collision import CollisionResolution
 from regforge.resolution.device.access import AccessResolution
@@ -24,6 +24,9 @@ from regforge.resolution.device.peripheral.register.modified_write_values import
     ModifiedWriteValuesResolution,
 )
 from regforge.resolution.device.peripheral.register.read_action import ReadActionResolution
+from regforge.resolution.device.peripheral.register.write_constraint import (
+    WriteConstraintResolution,
+)
 from regforge.resolution.placeholder import is_placeholder_name
 
 
@@ -100,7 +103,7 @@ class FieldResolution(CollisionResolution):
         return findings
 
     def effects(self) -> list[Resolution]:
-        """The field's write behaviour and read action, each judged against its own access."""
+        """Check the field's write behaviour, read action and write constraint."""
         where = f"{self.where}.{self.owner}"
         found: list[Resolution] = []
         if self.field.modified_write_values is not None:
@@ -111,10 +114,20 @@ class FieldResolution(CollisionResolution):
             )
         if self.field.read_action is not None:
             found.append(ReadActionResolution(self.field.read_action, self.field.access, where))
+        if self.field.write_constraint is not None:
+            found.append(
+                WriteConstraintResolution(
+                    self.field.write_constraint,
+                    self.field.access,
+                    self.field.bit_width,
+                    where,
+                    write_set=self.field.enum_set_for(EnumUsage.WRITE),
+                )
+            )
         return found
 
     def effect_findings(self) -> list[Finding]:
-        """What is wrong with the field's write behaviour and read action."""
+        """Report incompatible effects and write constraints."""
         return [finding for effect in self.effects() for finding in effect.findings()]
 
     def access_findings(self) -> list[Finding]:

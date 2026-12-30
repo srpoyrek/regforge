@@ -14,6 +14,7 @@ from regforge.ir import (
     Peripheral,
     ReadAction,
     Register,
+    WriteConstraint,
 )
 from regforge.resolution import collect
 
@@ -252,3 +253,12 @@ def test_a_data_type_as_wide_as_the_register_is_fine():
 
 def test_a_pointer_data_type_is_not_compared_with_the_register_size():
     assert _of(Register("R", 0, size=32, data_type=DataType.UINT8_PTR)) == []
+
+
+def test_register_write_constraints_are_checked_inside_clusters():
+    reg = Register("R", 0, size=8, write_constraint=WriteConstraint(minimum=0, maximum=256))
+    inner = Cluster("CH", 0, registers=[reg])
+    device = Device("Chip", peripherals=[Peripheral("P", 0, clusters=[inner])])
+    assert collect(device) == [
+        Finding(Severity.ERROR, "P.CH.R: writeConstraint range 0..256 does not fit in 8 bits")
+    ]

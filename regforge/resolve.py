@@ -1101,6 +1101,8 @@ def _resolve_registers(
 
         for field_ in register.fields:
             field_.access = _first(field_.access, register.access)
+            if field_.write_constraint is None and register.write_constraint is not None:
+                field_.write_constraint = copy.copy(register.write_constraint)
 
 
 def _resolve_clusters(

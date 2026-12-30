@@ -201,7 +201,8 @@ These are read into the IR, but the C header does not use them yet. (The HTML re
 shows a register's protection and the side effects of registers and fields, and the
 [side-effect rules](../device/peripheral/register/side-effects.md) check them against the access.) On a register:
 `<displayName>`, `<dataType>`, `<protection>`, `<modifiedWriteValues>`, `<readAction>` and
-`<writeConstraint>` (`writeAsRead`, `useEnumeratedValues`, `range`). On a field: the last
+[`<writeConstraint>`](../device/peripheral/register/side-effects.md#write-constraints)
+(`writeAsRead`, `useEnumeratedValues`, `range`). On a field: the last
 three. On an address block: `<protection>`. At device, peripheral and cluster level:
 `<protection>`, as the default for the registers below. That is every place the schema
 allows `<protection>`, except the CPU's SAU configuration (see below). A spelling that

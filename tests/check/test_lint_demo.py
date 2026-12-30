@@ -167,3 +167,9 @@ def test_alternate_register_check_findings_are_locked(lint_demo_device):
         "ALTX.CCR_X: the common prefix 'CCR' is already a member of the block -- the union is "
         "named CCR_X and its views keep their full names"
     ) in warnings
+
+
+def test_an_enum_constraint_with_no_values_is_reported(lint_demo_device):
+    findings = [f for f in run_checks(lint_demo_device) if "writeConstraint" in f.message]
+    assert len(findings) == 1 and findings[0].severity is Severity.WARNING
+    assert "UART.DR: writeConstraint useEnumeratedValues" in findings[0].message

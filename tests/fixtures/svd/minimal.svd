@@ -43,6 +43,7 @@ Licensed under the Apache License, Version 2.0.
           <addressOffset>0x00</addressOffset>
           <size>32</size>
           <resetValue>0x00000000</resetValue>
+          <writeConstraint><useEnumeratedValues>true</useEnumeratedValues></writeConstraint>
           <fields>
             <!-- A field template: MODE%s with dim 2, 2 bits apart, expands to
                  MODE0 and MODE1: ordinary fields, each with the enums. -->

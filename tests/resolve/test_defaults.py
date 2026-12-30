@@ -208,3 +208,22 @@ def test_cluster_register_warning_names_the_full_path():
     warnings = resolve_defaults(device)
     assert any(w.startswith("DMA.CH.CTRL:") for w in warnings)
     assert any(w.startswith("DMA.CH.SUB.R:") for w in warnings)
+
+
+def test_fields_inherit_the_register_constraint_unless_they_declare_their_own(tmp_path):
+    device = _read_and_resolve(
+        tmp_path,
+        "<device><peripherals><peripheral><name>P</name><registers>"
+        "<register><name>R</name><access>read-write</access>"
+        "<writeConstraint><range><minimum>1</minimum><maximum>2</maximum></range></writeConstraint>"
+        "<fields><field><name>A</name><bitRange>[1:0]</bitRange></field>"
+        "<field><name>B</name><bitRange>[3:2]</bitRange>"
+        "<writeConstraint><writeAsRead>false</writeAsRead></writeConstraint></field>"
+        "</fields></register></registers></peripheral></peripherals></device>",
+    )
+    register = _register(device)
+    first, second = register.fields
+    assert first.write_constraint == register.write_constraint
+    assert first.write_constraint is not register.write_constraint
+    assert [first.accepts(v) for v in range(4)] == [False, True, True, False]
+    assert all(second.accepts(v) for v in range(4))

@@ -19,6 +19,9 @@ from regforge.resolution.device.peripheral.register.modified_write_values import
     ModifiedWriteValuesResolution,
 )
 from regforge.resolution.device.peripheral.register.read_action import ReadActionResolution
+from regforge.resolution.device.peripheral.register.write_constraint import (
+    WriteConstraintResolution,
+)
 
 
 def _registers(peripheral: Peripheral) -> Iterator[tuple[str, Register]]:
@@ -46,6 +49,16 @@ def _effects(register: Register, where: str) -> list[Finding]:
         effects.append(ReadActionResolution(register.read_action, register.access, where))
     if register.data_type is not None:
         effects.append(DataTypeResolution(register.data_type, register.size, where))
+    if register.write_constraint is not None and register.size is not None:
+        effects.append(
+            WriteConstraintResolution(
+                register.write_constraint,
+                register.access,
+                register.size,
+                where,
+                has_fields=bool(register.fields),
+            )
+        )
     return [finding for effect in effects for finding in effect.findings()]
 
 
