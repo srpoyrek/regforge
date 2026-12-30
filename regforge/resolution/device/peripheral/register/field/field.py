@@ -19,15 +19,9 @@ from regforge.naming import FieldNaming, Identifier
 from regforge.resolution.base import Resolution
 from regforge.resolution.collision import CollisionResolution
 from regforge.resolution.device.access import AccessResolution
+from regforge.resolution.device.peripheral.register.access_behavior import access_rules
 from regforge.resolution.device.peripheral.register.bit import BitResolution
 from regforge.resolution.device.peripheral.register.field.enum_set.enum_set import EnumSetResolution
-from regforge.resolution.device.peripheral.register.modified_write_values import (
-    ModifiedWriteValuesResolution,
-)
-from regforge.resolution.device.peripheral.register.read_action import ReadActionResolution
-from regforge.resolution.device.peripheral.register.write_constraint import (
-    WriteConstraintResolution,
-)
 
 
 class FieldResolution(CollisionResolution):
@@ -100,26 +94,12 @@ class FieldResolution(CollisionResolution):
     def effects(self) -> list[Resolution]:
         """Check the field's write behaviour, read action and write constraint."""
         where = f"{self.where}.{self.owner}"
-        found: list[Resolution] = []
-        if self.field.modified_write_values is not None:
-            found.append(
-                ModifiedWriteValuesResolution(
-                    self.field.modified_write_values, self.field.access, where
-                )
-            )
-        if self.field.read_action is not None:
-            found.append(ReadActionResolution(self.field.read_action, self.field.access, where))
-        if self.field.write_constraint is not None:
-            found.append(
-                WriteConstraintResolution(
-                    self.field.write_constraint,
-                    self.field.access,
-                    self.field.bit_width,
-                    where,
-                    write_set=self.field.enum_set_for(EnumUsage.WRITE),
-                )
-            )
-        return found
+        return access_rules(
+            self.field,
+            self.field.bit_width,
+            where,
+            write_set=self.field.enum_set_for(EnumUsage.WRITE),
+        )
 
     def effect_findings(self) -> list[Finding]:
         """Report incompatible effects and write constraints."""
@@ -143,7 +123,7 @@ class FieldResolution(CollisionResolution):
         """Bits past the register's width, for a field that is not a copy of a template."""
         if self.field.expanded_from is not None or self.field.fits_in(self.width):
             return []
-        last = self.field.runs()[-1][1]
+        last = self.field.end_bit - 1
         return [
             Finding(
                 Severity.ERROR,

@@ -31,7 +31,7 @@ default) but *warns*, so the fallback is visible and auditable.
 from __future__ import annotations
 
 import copy
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from typing import NamedTuple, TypeVar
 
 from .check import Finding, Severity
@@ -47,7 +47,6 @@ from .ir import (
     Field,
     Peripheral,
     Register,
-    walk_clusters,
 )
 from .naming import (
     AlternateSetNaming,
@@ -61,6 +60,7 @@ from .naming import (
 from .resolution.device.peripheral.alternate_set import AlternateSetResolution
 from .resolution.device.peripheral.dim import DimResolution
 from .resolution.device.peripheral.interrupt import InterruptResolution
+from .traversal import BlockSite, walk_blocks, walk_registers
 
 _T = TypeVar("_T")
 _Named = TypeVar("_Named", Cluster, Peripheral, Register)
@@ -420,10 +420,11 @@ def resolve_derived(device: Device) -> list[str]:
 
     for peripheral in device.peripherals:
         ensure(peripheral)
-        for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
-            if cluster.derived_from is not None:
+        for block in walk_blocks(peripheral):
+            cluster = block.owner
+            if isinstance(cluster, Cluster) and cluster.derived_from is not None:
                 warnings.append(
-                    f"{path}: derivedFrom '{cluster.derived_from}' on a cluster is not "
+                    f"{block.path}: derivedFrom '{cluster.derived_from}' on a cluster is not "
                     "resolved yet -- the cluster is emitted as written"
                 )
     warnings.extend(_resolve_register_bases(device))
@@ -432,34 +433,6 @@ def resolve_derived(device: Device) -> list[str]:
 
 
 # --- register derivedFrom ---
-
-
-class _Site(NamedTuple):
-    """Where a register sits: the name to report it by and the lists it is found in.
-
-    Attributes:
-        where: The dotted path of the peripheral or cluster that holds it.
-        registers: The registers of that peripheral or cluster, itself among them.
-        clusters: The clusters of that peripheral or cluster.
-        peripheral: The peripheral it belongs to, whose root a path may start from.
-    """
-
-    where: str
-    registers: list[Register]
-    clusters: list[Cluster]
-    peripheral: Peripheral
-
-
-def _register_sites(device: Device) -> list[tuple[Register, _Site]]:
-    """Every register of the device with where it sits, in the order they are declared."""
-    sites: list[tuple[Register, _Site]] = []
-    for peripheral in device.peripherals:
-        here = _Site(peripheral.name, peripheral.registers, peripheral.clusters, peripheral)
-        sites += [(register, here) for register in peripheral.registers]
-        for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
-            here = _Site(path, cluster.registers, cluster.clusters, peripheral)
-            sites += [(register, here) for register in cluster.registers]
-    return sites
 
 
 def _named(items: Sequence[_Named], wanted: str) -> list[_Named]:
@@ -486,7 +459,7 @@ def _descend(
     return found
 
 
-def _candidates(site: _Site, device: Device, wanted: str) -> list[Register]:
+def _candidates(site: BlockSite, device: Device, wanted: str) -> list[Register]:
     """The registers ``wanted`` can mean from ``site``, nearest reading first.
 
     A path is read from the peripheral or cluster that holds the register, then from
@@ -494,7 +467,7 @@ def _candidates(site: _Site, device: Device, wanted: str) -> list[Register]:
     ``PERIPHERAL.CLUSTER.REGISTER``) from the device.
     """
     parts = wanted.split(_PATH_SEPARATOR)
-    found = _descend(site.registers, site.clusters, parts)
+    found = _descend(site.owner.registers, site.owner.clusters, parts)
     if not found:
         found = _descend(site.peripheral.registers, site.peripheral.clusters, parts)
     if not found and len(parts) > 1:
@@ -550,13 +523,13 @@ def _resolve_register_bases(device: Device) -> list[str]:
     number of copies.
     """
     warnings: list[str] = []
-    placed = _register_sites(device)
-    site_of = {id(register): site for register, site in placed}
+    placed = [site for p in device.peripherals for site in walk_registers(p)]
+    site_of = {id(site.register): site.block for site in placed}
     done: set[int] = set()
     resolving: set[int] = set()
 
-    def base_of(register: Register, wanted: str, site: _Site) -> Register | None:
-        label = f"{site.where}.{register.name}"
+    def base_of(register: Register, wanted: str, site: BlockSite) -> Register | None:
+        label = f"{site.path}.{register.name}"
         found = _candidates(site, device, wanted)
         if not found:
             warnings.append(
@@ -573,7 +546,9 @@ def _resolve_register_bases(device: Device) -> list[str]:
             elif register.origin is not None and register.origin.count == len(found):
                 base = found[register.origin.index]
             else:
-                siblings = [r for r in site.registers if r.expanded_from == register.expanded_from]
+                siblings = [
+                    r for r in site.owner.registers if r.expanded_from == register.expanded_from
+                ]
                 if len(siblings) == len(found):
                     base = found[siblings.index(register)]
                 else:
@@ -592,7 +567,7 @@ def _resolve_register_bases(device: Device) -> list[str]:
             return
         site = site_of[id(register)]
         if id(register) in resolving:
-            warnings.append(f"{site.where}.{register.name}: derivedFrom cycle -- left as written")
+            warnings.append(f"{site.path}.{register.name}: derivedFrom cycle -- left as written")
             return
         resolving.add(id(register))
         base = base_of(register, wanted, site)
@@ -604,8 +579,8 @@ def _resolve_register_bases(device: Device) -> list[str]:
         resolving.discard(id(register))
         done.add(id(register))
 
-    for register, _ in placed:
-        resolve(register)
+    for site in placed:
+        resolve(site.register)
     return warnings
 
 
@@ -623,27 +598,14 @@ class _EnumSite(NamedTuple):
         return tuple(parent.name for parent in self.parents)
 
 
-def _register_homes(
-    prefix: tuple[Peripheral | Cluster, ...], clusters: list[Cluster]
-) -> Iterator[tuple[tuple[Peripheral | Cluster, ...], list[Register]]]:
-    """Walk nested clusters with their declarations intact."""
-    for cluster in clusters:
-        here = (*prefix, cluster)
-        yield here, cluster.registers
-        yield from _register_homes(here, cluster.clusters)
-
-
 def _enum_sites(device: Device) -> list[_EnumSite]:
-    """Collect enumerated sets in declaration order."""
+    """Keep source declarations for every segment of an enum reference."""
     sites: list[_EnumSite] = []
     for peripheral in device.peripherals:
-        root = (peripheral,)
-        homes = [(root, peripheral.registers), *_register_homes(root, peripheral.clusters)]
-        for home, registers in homes:
-            for register in registers:
-                for field_ in register.fields:
-                    parents = (*home, register, field_)
-                    sites += [_EnumSite(parents, group) for group in field_.enum_sets]
+        for site in walk_registers(peripheral):
+            for field_ in site.register.fields:
+                parents = (peripheral, *site.block.clusters, site.register, field_)
+                sites += [_EnumSite(parents, group) for group in field_.enum_sets]
     return sites
 
 
@@ -842,9 +804,10 @@ def resolve_alternates(device: Device) -> list[Finding]:
     findings: list[Finding] = []
     for peripheral in device.peripherals:
         affixes = (peripheral.prepend_to_name or "", peripheral.append_to_name or "")
-        peripheral.alternate_sets = _link_alternates(peripheral.name, peripheral, affixes, findings)
-        for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
-            cluster.alternate_sets = _link_alternates(path, cluster, affixes, findings)
+        for block in walk_blocks(peripheral):
+            block.owner.alternate_sets = _link_alternates(
+                block.path, block.owner, affixes, findings
+            )
     return findings
 
 

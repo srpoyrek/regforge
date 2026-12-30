@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from regforge.ir import AlternateSet, Cluster, Peripheral, Register
-from regforge.naming import Identifier
+from regforge.ir import Peripheral, Register
+from regforge.traversal import registers_in, walk_blocks
 from regforge.writers.html.device.peripheral.dim import DimHtml
 
 
@@ -34,36 +34,19 @@ def placed_registers(peripheral: Peripheral) -> list[PlacedRegister]:
     placed: list[PlacedRegister] = []
     dim = DimHtml()
 
-    def visit(
-        sets: list[AlternateSet],
-        clusters: list[Cluster],
-        prefix: Identifier,
-        base: int,
-        note: str | None,
-    ) -> None:
-        for alternate_set in sets:
-            for register in alternate_set.views:
-                others = tuple(r for r in alternate_set.views if r is not register)
-                placed.append(
-                    PlacedRegister(
-                        register,
-                        str(prefix.child(register.name)),
-                        base + register.address_offset,
-                        note,
-                        tuple(r.name for r in others),
-                        others,
-                    )
+    for block in walk_blocks(peripheral):
+        notes = (dim.note(cluster, "units") for cluster in block.clusters)
+        note = " -- ".join(n for n in notes if n) or None
+        for site in registers_in(block):
+            others = site.alternates
+            placed.append(
+                PlacedRegister(
+                    site.register,
+                    str(site.relative),
+                    site.offset,
+                    note,
+                    tuple(r.name for r in others),
+                    others,
                 )
-        for cluster in clusters:
-            own = dim.note(cluster, "units")
-            joined = " -- ".join(n for n in (note, own) if n) or None
-            visit(
-                cluster.alternate_sets,
-                cluster.clusters,
-                prefix.child(cluster.name),
-                base + cluster.address_offset,
-                joined,
             )
-
-    visit(peripheral.alternate_sets, peripheral.clusters, Identifier(), 0, None)
     return placed

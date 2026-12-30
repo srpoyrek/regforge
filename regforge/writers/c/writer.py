@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
@@ -12,25 +11,25 @@ from ...families import cluster_signature, cluster_type_names
 from ...interrupts import all_interrupts, shared_vectors
 from ...ir import (
     Access,
-    AlternateSet,
     Cluster,
     Device,
     Dim,
     Peripheral,
     Register,
-    walk_clusters,
 )
 from ...layout import (
+    ADDRESS_LIMIT,
     BITS_PER_BYTE,
     LayoutEntry,
     LayoutError,
     asserted_struct_size,
+    peripheral_end_bytes,
     peripheral_layout,
-    registers_end,
     units_to_bytes,
 )
-from ...naming import Identifier, NameScope
+from ...naming import DimNaming, Identifier, NameScope
 from ...provenance import Provenance
+from ...traversal import registers_in, walk_blocks, walk_registers
 from ..base import EmitError, Writer
 from .convention import CConvention
 from .naming import CNaming
@@ -41,9 +40,6 @@ _TEMPLATE_DIR = Path(__file__).parent.parent / "templates" / "c"
 #: Mask and hex-digit width for formatting 32-bit register values.
 _UINT32_MASK = 0xFFFFFFFF
 _HEX32_DIGITS = 8
-#: One past the last address a ``UL`` literal can hold; anything beyond is refused
-#: rather than silently wrapped by :func:`_hex32`.
-_ADDRESS_LIMIT = 1 << 32
 #: Register base type keyed on width in bits. 64 is future-proofing (see TODO);
 #: any size absent here is refused rather than rounded.
 _C_TYPE = {8: "uint8_t", 16: "uint16_t", 32: "uint32_t", 64: "uint64_t"}
@@ -101,33 +97,17 @@ def _buffer_element_bits(window_bytes: int, bus_width: int) -> int:
     return _BUFFER_FALLBACK_BITS
 
 
-def _all_registers(peripheral: Peripheral) -> Iterator[Register]:
-    """Every register of ``peripheral``, clusters included."""
-    yield from peripheral.registers
-    for _, cluster in walk_clusters(peripheral.clusters, peripheral.name):
-        yield from cluster.registers
-
-
-def _all_sets(peripheral: Peripheral) -> Iterator[AlternateSet]:
-    """Every alternate set of ``peripheral``, clusters included."""
-    yield from peripheral.alternate_sets
-    for _, cluster in walk_clusters(peripheral.clusters, peripheral.name):
-        yield from cluster.alternate_sets
-
-
 def _unexpanded_name(peripheral: Peripheral) -> str | None:
-    """The first name still carrying a ``%s`` placeholder, if expansion was skipped."""
-    if "%s" in peripheral.name:
-        return peripheral.name
-    for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
-        if "%s" in cluster.name:
-            return path
-    for register in _all_registers(peripheral):
-        if "%s" in register.name:
-            return f"{peripheral.name}.{register.name}"
-        for field_ in register.fields:
-            if "%s" in field_.name:
-                return f"{peripheral.name}.{register.name}.{field_.name}"
+    """Return the complete hardware path of the first unresolved template."""
+    for block in walk_blocks(peripheral):
+        if DimNaming.has_placeholder(block.owner.name):
+            return block.path
+        for site in registers_in(block):
+            if DimNaming.has_placeholder(site.register.name):
+                return site.path
+            for field in site.register.fields:
+                if DimNaming.has_placeholder(field.name):
+                    return site.field_path(field)
     return None
 
 
@@ -493,30 +473,30 @@ def _accessors(
     every view's macro names the other views so a reader finds them.
     """
     result: list[dict] = []
-    # The other views of each register that shares its word, for the macro's comment.
-    others = {
-        id(view): [name for name in alternate_set.names if name != view.name]
-        for alternate_set in _all_sets(peripheral)
-        if alternate_set.is_alternate
-        for view in alternate_set.views
-    }
-
-    def visit(
-        register: Register,
-        names: Identifier,
-        labels: list[str],
-        params: list[str],
-        path: list[str],
-        terms: list[str],
-        type_stem: str,
-    ) -> None:
-        params = list(params)
+    for site in walk_registers(peripheral):
+        register = site.register
+        labels: list[str] = []
+        params: list[str] = []
+        path: list[str] = []
+        terms: list[str] = []
+        type_stem = spf
+        for cluster in site.block.clusters:
+            member = cluster.name
+            stem = naming.macro(type_stem, member)
+            terms.append(f"{stem}_OFFSET")
+            if cluster.dim is not None:
+                index = naming.index(member, params)
+                terms.append(f"({index}) * {stem}_STRIDE")
+                member = f"{member}[({index})]"
+            path.append(member)
+            labels.append(cluster.name + _array_suffix(cluster.dim))
+            type_stem = cluster_tags[id(cluster)]
         member = register.name
         view = unions.get(id(register))
         if view is not None:
             member = view[0]  # the union member, indexed like an array register
         stem = naming.macro(type_stem, member)
-        terms = [*terms, f"{stem}_OFFSET"]
+        terms.append(f"{stem}_OFFSET")
         if register.dim is not None:
             index = naming.index(member, params)
             terms.append(f"({index}) * {stem}_STRIDE")
@@ -525,7 +505,7 @@ def _accessors(
             member = f"{member}.{view[1]}"
         result.append(
             {
-                "name": names.child(register.name),
+                "name": site.relative,
                 "label": ".".join([*labels, register.name + _array_suffix(register.dim)]),
                 "params": f"({', '.join(params)})" if params else "",
                 "path": ".".join([*path, member]),
@@ -533,55 +513,10 @@ def _accessors(
                 "unpacked": id(register) in unpacked,
                 "register": register,
                 "count": f"{stem}_COUNT" if register.dim is not None else None,
-                "alternates": others.get(id(register), []),
+                "alternates": [view.name for view in site.alternates],
             }
         )
 
-    def walk(
-        clusters: list[Cluster],
-        names: Identifier,
-        labels: list[str],
-        params: list[str],
-        path: list[str],
-        terms: list[str],
-        type_stem: str,
-    ) -> None:
-        for cluster in clusters:
-            own = naming.macro(type_stem, cluster.name)
-            inner_params = list(params)
-            inner_terms = [*terms, f"{own}_OFFSET"]
-            member = cluster.name
-            if cluster.dim is not None:
-                index = naming.index(cluster.name, inner_params)
-                inner_terms.append(f"({index}) * {own}_STRIDE")
-                member = f"{cluster.name}[({index})]"
-            inner_type = cluster_tags[id(cluster)]
-            inner_names = names.child(cluster.name)
-            inner_labels = [*labels, cluster.name + _array_suffix(cluster.dim)]
-            inner_path = [*path, member]
-            for register in cluster.registers:
-                visit(
-                    register,
-                    inner_names,
-                    inner_labels,
-                    inner_params,
-                    inner_path,
-                    inner_terms,
-                    inner_type,
-                )
-            walk(
-                cluster.clusters,
-                inner_names,
-                inner_labels,
-                inner_params,
-                inner_path,
-                inner_terms,
-                inner_type,
-            )
-
-    for register in peripheral.registers:
-        visit(register, Identifier(), [], [], [], [], spf)
-    walk(peripheral.clusters, Identifier(), [], [], [], [], spf)
     return result
 
 
@@ -597,26 +532,15 @@ def _array_indices(peripheral: Peripheral) -> list[dict]:
         if dim is not None and dim.array and dim.array_index:
             result.append({"name": names, "label": ".".join(labels), "names": dim.array_index})
 
-    def walk(clusters: list[Cluster], names: Identifier, labels: list[str]) -> None:
-        for cluster in clusters:
-            inner_names = names.child(cluster.name)
-            inner_labels = [*labels, cluster.name + _array_suffix(cluster.dim)]
-            note(cluster.dim, inner_names, inner_labels)
-            for register in cluster.registers:
-                note(
-                    register.dim,
-                    inner_names.child(register.name),
-                    [*inner_labels, register.name + _array_suffix(register.dim)],
-                )
-            walk(cluster.clusters, inner_names, inner_labels)
-
-    for register in peripheral.registers:
-        note(
-            register.dim,
-            Identifier((register.name,)),
-            [register.name + _array_suffix(register.dim)],
-        )
-    walk(peripheral.clusters, Identifier(), [])
+    for block in walk_blocks(peripheral):
+        labels = [c.name + _array_suffix(c.dim) for c in block.clusters]
+        if isinstance(block.owner, Cluster):
+            note(block.owner.dim, Identifier(block.identifier.parts[1:]), labels)
+        for site in registers_in(block):
+            register = site.register
+            note(
+                register.dim, site.relative, [*labels, register.name + _array_suffix(register.dim)]
+            )
     return result
 
 
@@ -659,29 +583,24 @@ class CWriter(Writer):
                     f"{unexpanded}: name still holds a %s placeholder -- run "
                     "expand_dim before rendering"
                 )
-            for register in _all_registers(peripheral):
+            for site in walk_registers(peripheral):
+                register = site.register
                 if register.size is None or register.size not in _C_TYPE:
                     raise EmitError(
-                        f"{peripheral.name}.{register.name}: register size "
+                        f"{site.path}: register size "
                         f"{register.size} bits has no C type mapping "
                         f"(supported: {sorted(_C_TYPE)})"
                     )
                 for field_ in register.fields:
-                    end = field_.bit_offset + field_.bit_width
-                    if field_.dim is not None:
-                        end += (field_.dim.length - 1) * field_.dim.stride
-                    if end > register.size:
+                    if not field_.fits_in(register.size):
                         # hex32 would wrap the mask; refuse by name instead.
                         raise EmitError(
-                            f"{peripheral.name}.{register.name}.{field_.name}: bits "
-                            f"{field_.bit_offset}..{end - 1} run past the {register.size}-bit "
-                            "register -- its mask cannot be emitted"
+                            f"{site.field_path(field_)}: bits "
+                            f"{field_.bit_offset}..{field_.end_bit - 1} run past the "
+                            f"{register.size}-bit register -- its mask cannot be emitted"
                         )
-            base = units_to_bytes(peripheral.base_address, unit_bits)
-            end = base + registers_end(peripheral, unit_bits)
-            for block in peripheral.address_blocks:
-                end = max(end, base + units_to_bytes(block.offset + block.size, unit_bits))
-            if end > _ADDRESS_LIMIT:
+            end = peripheral_end_bytes(peripheral, unit_bits)
+            if end > ADDRESS_LIMIT:
                 raise EmitError(
                     f"{peripheral.name}: reaches {end:#x}, past the 32-bit address space "
                     "this writer's literals can hold"
@@ -744,7 +663,6 @@ class CWriter(Writer):
             names=naming,
             to_bytes=lambda units: units_to_bytes(units, unit_bits),
             member_type=_member_type,
-            full_mask=lambda size: (1 << size) - 1,
             layout=lambda peripheral: layouts[id(peripheral)],
             cluster_types=lambda family: cluster_types[id(family)],
             constants=lambda family: constants[id(family)],

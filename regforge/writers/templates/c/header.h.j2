@@ -373,7 +373,7 @@ typedef {{ tname }} {{ names.typedef(periph.name) }};
 {% if reg.reset_value is not none %}
 #define {{ rn }}_RESET_VALUE ({{ reg.reset_value|hex32 }}UL)
 {% endif %}
-{% if reg.reset_mask is not none and reg.reset_mask != full_mask(reg.size) %}
+{% if reg.reset_mask is not none and reg.reset_mask != reg.full_mask %}
 #define {{ rn }}_RESET_MASK ({{ reg.reset_mask|hex32 }}UL)
 {% endif %}
 {% for field in reg.fields %}
@@ -387,8 +387,8 @@ typedef {{ tname }} {{ names.typedef(periph.name) }};
 #define {{ names.style.position(fn) }} ({{ field.bit_offset }}U)
 #define {{ names.style.mask(fn) }} ({{ field.mask|hex32 }}UL)
 {% endif %}
-{% for ev in field.enums if ev.value is not none and not ev.dont_care %}
-#define {{ names.macro(fn, ev.name) }} ({{ ev.value }}U)
+{% for symbol, value in names.enum_constants(fn, field) %}
+#define {{ symbol }} ({{ value }}U)
 {% endfor %}
 {% endfor %}
 {% endfor %}

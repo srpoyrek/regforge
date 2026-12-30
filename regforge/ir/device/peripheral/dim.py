@@ -119,9 +119,14 @@ class Dim:
             return None
         return first
 
+    @property
+    def last_offset(self) -> int:
+        """Distance between the first and last element starts."""
+        return (self.length - 1) * self.stride
+
     def extent(self, element_size: int) -> int:
         """The span from the start of the first copy to the end of the last."""
-        return (self.length - 1) * self.stride + element_size
+        return self.last_offset + element_size
 
     def copies_overlap(self, element_size: int) -> bool:
         """Whether neighbouring copies overlap: the stride is smaller than one element.

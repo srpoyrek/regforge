@@ -10,16 +10,16 @@ unusual (a multi-access register), so a human decides.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-
 from .families import first_divergence, layout_signature
 from .finding import Finding as Finding
 from .finding import Severity as Severity
-from .ir import Cluster, Device, Peripheral, Register, walk_clusters
+from .ir import Cluster, Device, Peripheral, Register
 from .layout import (
+    ADDRESS_LIMIT,
     LayoutError,
     cluster_element_units,
     cluster_span_units,
+    peripheral_end_bytes,
     peripheral_layout,
     register_span_units,
     registers_end,
@@ -28,10 +28,7 @@ from .layout import (
 )
 from .naming import Identifier, NameScope
 from .resolution import collect
-
-#: One past the last address the C writer's ``UL`` literals can hold. regforge
-#: assumes 32-bit addresses today; a device that reaches beyond is an error.
-ADDRESS_LIMIT = 1 << 32
+from .traversal import walk_blocks, walk_registers
 
 
 def _is_power_of_two(value: int) -> bool:
@@ -42,30 +39,6 @@ def _is_power_of_two(value: int) -> bool:
     the check correct as wider buses appear, without editing this file.
     """
     return value > 0 and (value & (value - 1)) == 0
-
-
-def _clusters_with_offsets(
-    clusters: list[Cluster], where: str, base: int
-) -> Iterator[tuple[str, Cluster, int]]:
-    """Every cluster, depth first, with its dotted path and its offset from the peripheral."""
-    for cluster in clusters:
-        path = f"{where}.{cluster.name}"
-        offset = base + cluster.address_offset
-        yield path, cluster, offset
-        yield from _clusters_with_offsets(cluster.clusters, path, offset)
-
-
-def _registers_with_offsets(peripheral: Peripheral) -> Iterator[tuple[str, int, Register]]:
-    """Every register of ``peripheral``, clusters included, with its path and offset.
-
-    The offset is from the peripheral base, in address units; a register inside
-    an array cluster is reported at its first element's position.
-    """
-    for register in peripheral.registers:
-        yield f"{peripheral.name}.{register.name}", register.address_offset, register
-    for path, cluster, base in _clusters_with_offsets(peripheral.clusters, peripheral.name, 0):
-        for register in cluster.registers:
-            yield f"{path}.{register.name}", base + register.address_offset, register
 
 
 def check_address_math(device: Device) -> list[Finding]:
@@ -110,9 +83,11 @@ def check_address_math(device: Device) -> list[Finding]:
         )
 
     for peripheral in device.peripherals:
-        for path, cluster, _ in _clusters_with_offsets(peripheral.clusters, peripheral.name, 0):
-            if cluster.dim is None:
+        for site in walk_blocks(peripheral):
+            cluster = site.owner
+            if not isinstance(cluster, Cluster) or cluster.dim is None:
                 continue
+            path = site.path
             contents = cluster_element_units(cluster, unit_bits)
             if cluster.dim.copies_overlap(contents):
                 findings.append(
@@ -123,7 +98,8 @@ def check_address_math(device: Device) -> list[Finding]:
                         "the array's elements overlap",
                     )
                 )
-        for name, offset, register in _registers_with_offsets(peripheral):
+        for entry in walk_registers(peripheral):
+            name, offset, register = entry.path, entry.offset, entry.register
             for field_ in register.fields:
                 if field_.dim is not None and field_.dim.copies_overlap(field_.bit_width):
                     findings.append(
@@ -152,7 +128,7 @@ def check_address_math(device: Device) -> list[Finding]:
                         f"of address units ({unit_bits})",
                     )
                 )
-            units_per_register = register.size // unit_bits
+            units_per_register = register.size_in_units(unit_bits)
             if units_per_register and offset % units_per_register != 0:
                 findings.append(
                     Finding(
@@ -185,10 +161,7 @@ def check_address_math(device: Device) -> list[Finding]:
                     )
         # regforge assumes 32-bit addresses: a peripheral reaching past them is a
         # contradiction for every writer that emits 32-bit literals.
-        base = units_to_bytes(peripheral.base_address, unit_bits)
-        end = base + registers_end(peripheral, unit_bits)
-        for block in peripheral.address_blocks:
-            end = max(end, base + units_to_bytes(block.offset + block.size, unit_bits))
+        end = peripheral_end_bytes(peripheral, unit_bits)
         if end > ADDRESS_LIMIT:
             findings.append(
                 Finding(
@@ -492,7 +465,7 @@ def check_peripheral_overlap(device: Device) -> list[Finding]:
     unit_bits = device.address_unit_bits
     extents: list[tuple[Peripheral, int, int]] = []  # (peripheral, start, end)
     for peripheral in device.peripherals:
-        base = peripheral.base_address
+        base = units_to_bytes(peripheral.base_address, unit_bits)
         if peripheral.address_blocks:
             for block in peripheral.address_blocks:
                 start = base + units_to_bytes(block.offset, unit_bits)
@@ -555,12 +528,9 @@ def check_alternate_registers(device: Device) -> list[Finding]:
     """
     findings: list[Finding] = []
     for peripheral in device.peripherals:
-        blocks = [(peripheral.name, peripheral.alternate_sets, peripheral.clusters)]
-        blocks += [
-            (path, cluster.alternate_sets, cluster.clusters)
-            for path, cluster in walk_clusters(peripheral.clusters, peripheral.name)
-        ]
-        for where, sets, clusters in blocks:
+        for site in walk_blocks(peripheral):
+            where = site.path
+            sets, clusters = site.owner.alternate_sets, site.owner.clusters
             for alternate_set in sets:
                 if not alternate_set.is_alternate:
                     continue
@@ -624,25 +594,13 @@ def check_names(device: Device) -> list[Finding]:
 
     check(device, device.name)
     for peripheral in device.peripherals:
-        check(peripheral, peripheral.name)
-        for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
-            check(cluster, path)
+        for site in walk_blocks(peripheral):
+            check(site.owner, site.path)
     return findings
 
 
 def check_element_rules(device: Device) -> list[Finding]:
-    """The rules each element carries itself, collected from :mod:`regforge.resolution`.
-
-    Today that is the fields, their bits and their enumerated sets: a field past its
-    register's width, two fields on one bit or with one name, and in each field's sets an
-    entry the field cannot hold, entries on one number, a repeated entry name and two sets
-    of one direction. A write behaviour beside an access that cannot write, and a read
-    action beside one that cannot read, are reported on a field or a register; so are a
-    field whose access goes beyond its register's, a set that describes only what its
-    field's access forbids, and a data type of another width than its register. The other
-    elements keep their rules in the checks above until they get a resolution class of
-    their own.
-    """
+    """Collect array, register and field diagnostics for the complete device."""
     return collect(device)
 
 

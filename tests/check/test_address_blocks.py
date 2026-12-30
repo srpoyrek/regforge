@@ -210,3 +210,12 @@ def test_address_warnings_keep_reused_template_names_separate():
     findings = check_address_blocks(device)
     assert any("R0..R1 (2 of its 2 copies" in f.message for f in findings)
     assert any("R4..R5 (2 of its 2 copies" in f.message for f in findings)
+
+
+def test_word_addressed_peripherals_use_the_same_units_for_base_and_span():
+    a = Peripheral("A", 0x10, registers=[Register("A", 0, size=32)])
+    b = Peripheral("B", 0x12, registers=[Register("B", 0, size=16)])
+    device = Device("Chip", address_unit_bits=16, peripherals=[a, b])
+    assert not check_peripheral_overlap(device)
+    b.base_address = 0x11
+    assert len(check_peripheral_overlap(device)) == 1

@@ -51,6 +51,7 @@ from regforge.ir.device.peripheral.dim import Dim as Dim
 from regforge.ir.device.peripheral.dim_origin import DimOrigin as DimOrigin
 from regforge.ir.device.peripheral.interrupt import Interrupt as Interrupt
 from regforge.ir.device.peripheral.peripheral import Peripheral as Peripheral
+from regforge.ir.device.peripheral.register.access_behavior import AccessBehavior as AccessBehavior
 from regforge.ir.device.peripheral.register.bit import Bit as Bit
 from regforge.ir.device.peripheral.register.bit import bits as bits
 from regforge.ir.device.peripheral.register.data_type import DataType as DataType

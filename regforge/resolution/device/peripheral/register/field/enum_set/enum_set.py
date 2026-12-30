@@ -58,7 +58,7 @@ class EnumSetResolution(Resolution):
 
     def catch_alls(self) -> list[Finding]:
         """More than one entry naming the rest."""
-        names = [entry.name for entry in self.enum_set.values if entry.is_default]
+        names = [entry.name for entry in self.enum_set.defaults]
         if len(names) < 2:
             return []
         return [
@@ -71,13 +71,9 @@ class EnumSetResolution(Resolution):
 
     def names(self) -> list[Finding]:
         """A name used by more than one entry, one finding per name; placeholders may repeat."""
-        by_name: dict[str, list[EnumeratedValue]] = {}
-        for entry in self.enum_set.values:
-            if not self._value(entry).is_placeholder():
-                by_name.setdefault(entry.name, []).append(entry)
         findings = []
-        for name, entries in by_name.items():
-            if len(entries) > 1:
+        for name, entries in self.enum_set.by_name().items():
+            if len(entries) > 1 and not self._value(entries[0]).is_placeholder():
                 shown = ", ".join(entry.label(self.width) for entry in entries)
                 findings.append(
                     Finding(
@@ -90,7 +86,7 @@ class EnumSetResolution(Resolution):
 
     def collisions(self) -> list[Finding]:
         """Entries that name one number, found in declaration order."""
-        entries = [entry for entry in self.enum_set.values if entry.value is not None]
+        entries = self.enum_set.explicit_values
         buckets: dict[int, list[int]] = {}
         for index, entry in enumerate(entries):
             if entry.value is not None and not entry.dont_care:

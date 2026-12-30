@@ -2,8 +2,7 @@
 
 # Register map guide
 
-Read `DMA.CH.CTRL` from left to right. `DMA` is a peripheral, `CH` is a cluster
-inside it, and `CTRL` is a register in that cluster. A field names one or more
+`DMA.CH.CTRL` identifies the control register in a DMA channel. A field names one or more
 bits in a register. Its enumerated values describe what the bit patterns mean.
 
 <a id="rules"></a>
@@ -23,12 +22,12 @@ bits in a register. Its enumerated values describe what the bit patterns mean.
 | Device and CPU | Bus width, address units, processor and capabilities | [Device and CPU](device/device.md) |
 | Peripheral | A block at a base address and the events it raises | [Address blocks](device/peripheral/address-blocks.md), [interrupts](device/peripheral/interrupts.md) |
 | Cluster | A set of registers or nested clusters, such as a DMA channel | [Clusters](device/peripheral/cluster/clusters.md) |
-| Register | A word with a width, storage type and read or write behavior | [Bits](device/peripheral/register/bits.md), [data types](device/peripheral/register/data-types.md), [side effects and write constraints](device/peripheral/register/side-effects.md) |
+| Register | A word with a width, storage type and read or write behavior | [Bits](device/peripheral/register/bits.md), [data types](device/peripheral/register/data-types.md), [register and field access](device/peripheral/register/side-effects.md) |
 | Field | Named bits and the values they represent | [Fields](device/peripheral/register/field/fields.md), [enumerated values](device/peripheral/register/field/enum_set/enums.md) |
 
 ## Concepts
 
-| If the source says… | Meaning | Read |
+| SVD declaration | Meaning | Read |
 |---|---|---|
 | `PWM%s` with `dim=2` and labels `A,B` | Create two instances. `DimOrigin` records where each came from. `ArrayGroup` shows them together. | [Arrays and copies](device/peripheral/arrays.md#copies-and-views) |
 | `DT0` and `DTR0` share offset `0x20` | Two ways to interpret the same location | [Alternate views](device/peripheral/alternates.md) |

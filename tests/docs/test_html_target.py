@@ -32,3 +32,20 @@ def test_html_target_preview(tmp_path):
     assert "GPIOA.MODER" in anchors
     for anchor in anchors:
         assert f'id="{anchor}"' in output
+
+    for path in (tmp_path / "rules").rglob("index.html"):
+        article = path.read_text(encoding="utf-8").split("<article", 1)[1].split("</article>", 1)[0]
+        for marker in (
+            "Code:",
+            "Tests:",
+            "svdsurvey",
+            "hardware-map.md",
+            "TODO.md",
+            "In your files",
+            "Not here yet",
+        ):
+            assert marker not in article, (path, marker)
+    for target in ("formats/svd", "targets/c"):
+        examples = (tmp_path / "rules" / target / "index.html").read_text(encoding="utf-8")
+        assert examples.count("<details>") == 8
+        assert "<details markdown=" not in examples

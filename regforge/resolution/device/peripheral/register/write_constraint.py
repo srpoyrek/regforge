@@ -61,7 +61,7 @@ class WriteConstraintResolution(Resolution):
             return f"writeAsRead requires a read, but access is {access.value}"
         # A register supplies a default. Each field selects its own write set after overrides.
         if rule.use_enumerated_values and not self.has_fields:
-            if self.write_set is None or not self.write_set.numbers:
+            if self.write_set is None or not self.write_set.explicit_values:
                 return "useEnumeratedValues requires an explicit value in a write or read-write set"
         return None
 

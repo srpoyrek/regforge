@@ -29,6 +29,7 @@ from .ir import AddressBlock, AlternateSet, Cluster, Peripheral, Register
 
 #: Bits in one byte. The layout math and every byte-addressable writer share it.
 BITS_PER_BYTE = 8
+ADDRESS_LIMIT = 1 << 32
 
 
 class LayoutError(Exception):
@@ -140,24 +141,18 @@ def _element_bytes(register: Register) -> int:
     return (register.size or 0) // BITS_PER_BYTE
 
 
-def _stride_units(count: int, increment: int) -> int:
-    """Address units from the first element's start to the last element's start."""
-    return (count - 1) * increment
-
-
 def register_span_units(register: Register, address_unit_bits: int) -> int:
-    """Address units from a register's offset to the end of its last element."""
-    units = (register.size or 0) // address_unit_bits
-    if register.dim is not None:
-        units += _stride_units(register.dim.length, register.dim.stride)
-    return units
+    """Address units through the last element, allowing an unresolved register width."""
+    if register.size is None:
+        return register.dim.last_offset if register.dim else 0
+    return register.span_in_units(address_unit_bits)
 
 
 def register_span_bytes(register: Register, address_unit_bits: int) -> int:
     """Bytes from a register's offset to the end of its last element."""
     span = _element_bytes(register)
     if register.dim is not None:
-        stride = _stride_units(register.dim.length, register.dim.stride)
+        stride = register.dim.last_offset
         span += units_to_bytes(stride, address_unit_bits)
     return span
 
@@ -176,7 +171,7 @@ def cluster_span_units(cluster: Cluster, address_unit_bits: int) -> int:
     """Address units from a cluster's offset to the end of its last element."""
     span = cluster_element_units(cluster, address_unit_bits)
     if cluster.dim is not None:
-        span += _stride_units(cluster.dim.length, cluster.dim.stride)
+        span = cluster.dim.extent(span)
     return span
 
 
@@ -190,7 +185,7 @@ def cluster_span_bytes(cluster: Cluster, address_unit_bits: int) -> int:
         offset = units_to_bytes(inner.address_offset, address_unit_bits)
         end = max(end, offset + cluster_span_bytes(inner, address_unit_bits))
     if cluster.dim is not None:
-        stride = _stride_units(cluster.dim.length, cluster.dim.stride)
+        stride = cluster.dim.last_offset
         end += units_to_bytes(stride, address_unit_bits)
     return end
 
@@ -205,6 +200,15 @@ def registers_end(peripheral: Peripheral, address_unit_bits: int) -> int:
         offset = units_to_bytes(cluster.address_offset, address_unit_bits)
         end = max(end, offset + cluster_span_bytes(cluster, address_unit_bits))
     return end
+
+
+def peripheral_end_bytes(peripheral: Peripheral, address_unit_bits: int) -> int:
+    """Exclusive absolute byte end of the register map and all declared address blocks."""
+    base = units_to_bytes(peripheral.base_address, address_unit_bits)
+    span = registers_end(peripheral, address_unit_bits)
+    for block in peripheral.address_blocks:
+        span = max(span, units_to_bytes(block.offset + block.size, address_unit_bits))
+    return base + span
 
 
 def asserted_struct_size(peripheral: Peripheral, address_unit_bits: int) -> int | None:
@@ -292,9 +296,9 @@ def _alignment_bytes(entries: list[LayoutEntry]) -> int:
     widest = 1
     for slot in entries:
         if slot.register is not None:
-            widest = max(widest, min((slot.register.size or 0) // BITS_PER_BYTE, 8))
+            widest = max(widest, min(_element_bytes(slot.register), 8))
         for view in slot.views:
-            widest = max(widest, min((view.size or 0) // BITS_PER_BYTE, 8))
+            widest = max(widest, min(_element_bytes(view), 8))
         if slot.members:
             widest = max(widest, _alignment_bytes(slot.members))
     return widest

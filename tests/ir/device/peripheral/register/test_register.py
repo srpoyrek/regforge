@@ -186,3 +186,11 @@ def test_a_register_is_not_derived_unless_it_says_so():
 def test_a_register_belongs_to_no_group_unless_the_file_says_so():
     assert Register("CTRL", 0x0).alternate_group is None
     assert Register("CTRL", 0x0, alternate_group="SPI").alternate_group == "SPI"
+
+
+def test_end_offset_uses_the_last_array_element_and_no_trailing_gap():
+    register = Register("R", 4, size=32, dim=Dim(4, 8, array=True))
+    assert register.size_in_units(8) == 4
+    assert register.span_in_units(8) == 28
+    assert register.end_offset(8) == 32
+    assert register.end_offset(16) == 30

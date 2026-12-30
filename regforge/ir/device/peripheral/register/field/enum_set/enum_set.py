@@ -45,7 +45,7 @@ class EnumSet:
     @property
     def default_entry(self) -> EnumeratedValue | None:
         """The catch-all entry (SVD ``isDefault``), or ``None``."""
-        return next((v for v in self.values if v.is_default), None)
+        return next(iter(self.defaults), None)
 
     def entry_for(self, number: int, include_default: bool = True) -> EnumeratedValue | None:
         """The entry that names ``number``: the first explicit match, else the catch-all.
@@ -72,9 +72,34 @@ class EnumSet:
         return [v for v in self.values if not v.fits_in(bit_width)]
 
     @property
+    def defaults(self) -> list[EnumeratedValue]:
+        """All catch-all entries, including duplicates for validation."""
+        return [entry for entry in self.values if entry.is_default]
+
+    @property
+    def explicit_values(self) -> list[EnumeratedValue]:
+        """Numeric values and patterns in declaration order."""
+        return [entry for entry in self.values if entry.value is not None and not entry.is_default]
+
+    @property
+    def constants(self) -> list[tuple[str, int]]:
+        """Only a plain number has a single value that can be named as a constant."""
+        return [
+            (v.name, v.value)
+            for v in self.explicit_values
+            if not v.is_pattern and v.value is not None
+        ]
+
+    def by_name(self) -> dict[str, list[EnumeratedValue]]:
+        groups: dict[str, list[EnumeratedValue]] = {}
+        for entry in self.values:
+            groups.setdefault(entry.name, []).append(entry)
+        return groups
+
+    @property
     def numbers(self) -> list[int]:
         """The number of every entry that has one, in order."""
-        return [v.value for v in self.values if v.value is not None]
+        return [v.value for v in self.explicit_values if v.value is not None]
 
     def duplicate_numbers(self) -> list[int]:
         """The numbers more than one entry names, in the order they first repeat."""

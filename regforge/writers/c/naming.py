@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from regforge.families import Family, group_families
-from regforge.ir import Device, Peripheral
+from regforge.ir import Device, EnumUsage, Field, Peripheral
 from regforge.naming import Identifier, NameScope
 from regforge.writers.base import EmitError
 from regforge.writers.c.convention import CConvention
@@ -40,6 +40,36 @@ class CNaming:
 
     def macro(self, parent: str, name: str) -> str:
         return f"{parent}_{self.style.macro(name)}"
+
+    def enum_constants(self, stem: str, field: Field) -> list[tuple[str, int]]:
+        """Disambiguate conflicting constants by direction or, within one direction, by value."""
+        entries = [
+            (group.usage, name, value)
+            for group in field.populated_enum_sets
+            for name, value in group.constants
+        ]
+        values: dict[str, set[int]] = {}
+        by_usage: dict[tuple[str, EnumUsage], set[int]] = {}
+        for usage, name, value in entries:
+            plain = self.macro(stem, name)
+            values.setdefault(plain, set()).add(value)
+            by_usage.setdefault((plain, usage), set()).add(value)
+
+        emitted: dict[str, int] = {}
+        for usage, name, value in entries:
+            plain = self.macro(stem, name)
+            symbol = plain
+            if len(values[plain]) > 1:
+                if len(by_usage[plain, usage]) > 1 or usage is EnumUsage.READ_WRITE:
+                    symbol = self.macro(stem, f"{name}_VALUE_{value}")
+                else:
+                    symbol = self.macro(stem, f"{usage.value}_{name}")
+                if symbol in values:
+                    raise EmitError(f"{stem}: ambiguous C macro {symbol}")
+            if symbol in emitted and emitted[symbol] != value:
+                raise EmitError(f"{stem}: conflicting values for C macro {symbol}")
+            emitted[symbol] = value
+        return list(emitted.items())
 
     def accessor(self, instance: str, path: Identifier) -> str:
         return self.macro(instance, "_".join(path.parts))

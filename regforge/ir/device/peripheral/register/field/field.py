@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from regforge.ir.device.access import Access
+from regforge.ir.device.peripheral.register.access_behavior import AccessBehavior
 from regforge.ir.device.peripheral.register.field.enum_set.enum_usage import EnumUsage
 
 if TYPE_CHECKING:
@@ -27,7 +28,7 @@ if TYPE_CHECKING:
 
 
 @dataclass
-class Field:
+class Field(AccessBehavior):
     """A contiguous group of bits within a :class:`Register`.
 
     Attributes:
@@ -72,11 +73,13 @@ class Field:
 
     @property
     def enums(self) -> list[EnumeratedValue]:
-        """The values of every enumerated set, in order, as one flat list.
-
-        What the writers read until they act on the sets themselves.
-        """
+        """The values of every enumerated set in declaration order."""
         return [value for enum_set in self.enum_sets for value in enum_set.values]
+
+    @property
+    def populated_enum_sets(self) -> list[EnumSet]:
+        """Sets with entries to display, including their access directions."""
+        return [group for group in self.enum_sets if group.values]
 
     @property
     def max_value(self) -> int:
@@ -103,16 +106,6 @@ class Field:
         if not 0 <= value <= self.max_value:
             raise ValueError(f"{self.name}: {value} does not fit in {self.bit_width} bit(s)")
         return (word & ~self.mask) | (value << self.bit_offset)
-
-    @property
-    def is_readable(self) -> bool:
-        """Whether software may read it; an unresolved access counts as read-write."""
-        return (self.access or Access.READ_WRITE).can_read
-
-    @property
-    def is_writable(self) -> bool:
-        """Whether software may write it; an unresolved access counts as read-write."""
-        return (self.access or Access.READ_WRITE).can_write
 
     # --- geometry ---------------------------------------------------------------
 
@@ -149,46 +142,18 @@ class Field:
         A field with no ``dim`` is one run. A copy may reach past a register's width;
         whoever knows the width decides what to do about that.
         """
-        if self.dim is None:
-            starts = [self.bit_offset]
-        else:
-            starts = [
-                self.bit_offset + element * self.dim.stride for element in range(self.dim.length)
-            ]
-        return [(start, start + self.bit_width - 1) for start in starts]
+        offsets = self.dim.offsets if self.dim else [0]
+        return [(self.lsb + offset, self.msb + offset) for offset in offsets]
+
+    @property
+    def end_bit(self) -> int:
+        """The first bit past the last copy of this field."""
+        width = self.dim.extent(self.bit_width) if self.dim else self.bit_width
+        return self.bit_offset + width
 
     def fits_in(self, register_size: int) -> bool:
-        """Whether every copy of the field lies within a register ``register_size`` bits wide."""
-        end = self.bit_offset + self.bit_width
-        if self.dim is not None:
-            end += (self.dim.length - 1) * self.dim.stride
-        return end <= register_size
-
-    # --- side effects -----------------------------------------------------------
-
-    @property
-    def has_read_side_effect(self) -> bool:
-        """Whether reading the field does something besides return its value."""
-        return self.read_action is not None
-
-    @property
-    def is_safe_to_read(self) -> bool:
-        """Whether the field may be read for inspection, as a debug dump would.
-
-        A write-only field cannot be read, and a field with a read action changes
-        when read: reading a receive FIFO's data field pops the FIFO.
-        """
-        return self.is_readable and not self.has_read_side_effect
-
-    @property
-    def needs_direct_write(self) -> bool:
-        """Whether a read-modify-write of the field is wrong.
-
-        True for a field whose written bits each act on themselves (write-one-to-clear
-        and its kin): writing back what was read disturbs bits that were not meant to
-        change, so the field must be written directly.
-        """
-        return self.modified_write_values is not None and self.modified_write_values.acts_per_bit
+        """Whether every copy of the field fits in the register."""
+        return self.end_bit <= register_size
 
     def accepts(self, value: int) -> bool:
         """Whether ``value`` is a legal thing to write to the field.
@@ -235,8 +200,3 @@ class Field:
         """The number to write for the enumerated ``name``, or ``None`` if there is none."""
         enum_set = self.enum_set_for(usage)
         return enum_set.value_of(name) if enum_set is not None else None
-
-    @property
-    def is_write_once(self) -> bool:
-        """Whether it may be written only once after reset; unresolved counts as read-write."""
-        return (self.access or Access.READ_WRITE).is_write_once

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from regforge.ir.device.access import Access
+from regforge.ir.device.peripheral.register.access_behavior import AccessBehavior
 from regforge.ir.device.peripheral.register.bit import bits as _bits
 
 if TYPE_CHECKING:
@@ -28,7 +29,7 @@ if TYPE_CHECKING:
 
 
 @dataclass
-class Register:
+class Register(AccessBehavior):
     """A single addressable register within a :class:`Peripheral`.
 
     The ``size``, ``reset_value``, ``reset_mask``, and ``access`` fields hold
@@ -117,9 +118,14 @@ class Register:
         """The register's width in address units (bytes when a unit is 8 bits)."""
         return self._width() // address_unit_bits
 
+    def span_in_units(self, address_unit_bits: int) -> int:
+        """The address units occupied through the last array element, including gaps."""
+        units = self.size_in_units(address_unit_bits)
+        return units if self.dim is None else self.dim.extent(units)
+
     def end_offset(self, address_unit_bits: int) -> int:
-        """The offset of the first address unit past the register."""
-        return self.address_offset + self.size_in_units(address_unit_bits)
+        """The first address unit past the register or its last array element."""
+        return self.address_offset + self.span_in_units(address_unit_bits)
 
     def field_named(self, name: str) -> Field | None:
         """The field called ``name``, or ``None`` if the register has none."""
@@ -137,33 +143,3 @@ class Register:
     def unclaimed_positions(self) -> list[int]:
         """The bit positions no field names, least-significant first."""
         return [bit.position for bit in self.bits() if bit.field is None]
-
-    @property
-    def is_readable(self) -> bool:
-        """Whether software may read it; an unresolved access counts as read-write."""
-        return (self.access or Access.READ_WRITE).can_read
-
-    @property
-    def is_writable(self) -> bool:
-        """Whether software may write it; an unresolved access counts as read-write."""
-        return (self.access or Access.READ_WRITE).can_write
-
-    @property
-    def has_read_side_effect(self) -> bool:
-        """Whether reading the register does something besides return its value."""
-        return self.read_action is not None
-
-    @property
-    def is_safe_to_read(self) -> bool:
-        """Whether the register may be read for inspection, as a debug dump would."""
-        return self.is_readable and not self.has_read_side_effect
-
-    @property
-    def needs_direct_write(self) -> bool:
-        """Whether a read-modify-write of the register is wrong (write-one-to-clear and kin)."""
-        return self.modified_write_values is not None and self.modified_write_values.acts_per_bit
-
-    @property
-    def is_write_once(self) -> bool:
-        """Whether it may be written only once after reset; unresolved counts as read-write."""
-        return (self.access or Access.READ_WRITE).is_write_once

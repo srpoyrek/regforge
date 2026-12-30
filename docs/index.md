@@ -1,27 +1,28 @@
-# regforge
+# Regforge
 
-Generate a register reference or a C header from a [CMSIS-SVD file](rules/formats/svd.md).
+Generate a standalone HTML register reference or a C header from a
+[CMSIS-SVD file](rules/formats/svd.md).
 
-[Open the DemoMCU reference](rules/targets/html.md) to explore a real output file.
-The [C header](rules/targets/c.md) shows the same registers as types and macros.
+## Quick start
 
-## Where to start
+From the repository root, install Regforge and pass the path to an SVD file.
 
-| Section | Find an answer |
+```shell
+python -m pip install .
+regforge device.svd -o device.html
+regforge device.svd -o device.h
+```
+
+The output extension selects the format. Validation messages appear in
+the terminal. The [DemoMCU example](rules/targets/html.md) includes a
+working HTML reference and the source SVD.
+
+## Reference
+
+| Task | Page |
 |---|---|
-| [Naming rules](rules/device/peripheral/naming.md) | How does `PWM%s` become `PWMA` and `PWMB`? |
-| [Subsystems](rules/README.md#subsystems) | Where does `CTRL` sit inside a DMA channel? |
-| [Concepts](rules/README.md#concepts) | How do copies, alternate views and inheritance differ? |
-
-The [register map guide](rules/README.md) links each topic to its examples and checks.
-
-## Install and run
-
-```
-pip install regforge
-regforge device.svd -o device.h        # C header
-regforge device.svd -o device.html     # HTML register reference
-```
-
-The full command reference and compiler support table are in the
-[project README](https://github.com/srpoyrek/regforge#readme).
+| Locate a peripheral, register or field | [Register map](rules/README.md#subsystems) |
+| Interpret a generated identifier | [Naming rules](rules/device/peripheral/naming.md) |
+| Compare arrays, alternate views and inheritance | [Concepts](rules/README.md#concepts) |
+| Check how a read or write changes a flag | [Register and field access](rules/device/peripheral/register/side-effects.md) |
+| Use generated types and macros | [C header](rules/targets/c.md) |

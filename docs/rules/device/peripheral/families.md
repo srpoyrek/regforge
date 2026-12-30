@@ -1,3 +1,16 @@
+---
+code:
+  - regforge/naming/device/peripheral/family.py
+  - regforge/families.py
+  - regforge/check.py
+tests:
+  - tests/naming/device/peripheral/test_family.py
+  - tests/core/test_families.py
+  - tests/core/test_header_struct_name.py
+  - tests/core/test_type_name_collisions.py
+  - tests/check/test_group_divergence.py
+---
+
 <a id="family-rules"></a>
 
 # Families and types
@@ -6,7 +19,7 @@ A **family** is a set of peripherals that share a C struct. For example,
 `UART0` and `UART1` can both use `uart_t` at different base addresses.
 HTML shows both peripherals separately.
 
-## Rule 1: grouping follows [`derivedFrom`](../../formats/svd.md#peripheral) and [`groupName`](../../formats/svd.md#peripheral)
+## Group selection
 
 Follow `derivedFrom` back to the original peripheral. Use its `groupName`,
 or its name if the group is blank. The group label is case-sensitive.
@@ -22,7 +35,7 @@ A reference to an expanded template selects its first copy with a warning.
 A missing base or cycle also produces a warning. Existing registers stay in place.
 See the [UART example](../../targets/c.md#two-peripherals-sharing-one-type).
 
-## Rule 2: members are compared before they are merged
+## Layout compatibility
 
 Within a candidate group, compare the layout and the requested type names.
 
@@ -35,9 +48,9 @@ Within a candidate group, compare the layout and the requested type names.
 
 Descriptions, base addresses, field labels and reset values can differ.
 Equal type requests alone never merge unrelated groups.
-See [how each type gets its name](naming.md#rule-2-naming-the-types-when-one-group-becomes-several).
+See [how each type gets its name](naming.md#split-groups).
 
-## Rule 3: a split under a `groupName` is reported
+## Split groups
 
 The CLI compares layouts under each peripheral's own nonempty group label.
 A difference produces a warning naming the first different register, cluster
@@ -48,12 +61,10 @@ The C header explains each split. A change in type request alone produces a
 header note without a layout warning. For example, two identical layouts
 with different `headerStructName` values get separate structs.
 
-## Rule 4: which peripheral defines the type
+## Defining peripheral
 
 Use the first member in the set without a `derivedFrom`. If every member
 is derived, use the first member in the set. Its registers and blocks define
 the struct. The [naming rules](naming.md) decide the type name separately.
 
-Code: `regforge/naming/device/peripheral/family.py`, `regforge/families.py`, `regforge/check.py`.
-
-Tests: `tests/naming/device/peripheral/test_family.py`, `tests/core/test_families.py`, `tests/core/test_header_struct_name.py`, `tests/core/test_type_name_collisions.py`, `tests/check/test_group_divergence.py`.
+[CMSIS-SVD](../../formats/svd.md#peripheral) · [HTML reference](../../targets/html.md) · [C header](../../targets/c.md)

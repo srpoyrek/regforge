@@ -1,3 +1,16 @@
+---
+code:
+  - regforge/readers/svd/device/device.py
+  - regforge/naming/device/cpu.py
+  - regforge/arch.py
+  - regforge/writers/html/device/cpu.py
+tests:
+  - tests/naming/device/test_device.py
+  - tests/naming/device/test_cpu.py
+  - tests/writers/html/device/test_cpu_html.py
+  - tests/writers/c/test_cpu.py
+---
+
 # Device and CPU
 
 The **device** describes the whole chip. The **CPU** describes the processor
@@ -23,6 +36,4 @@ controller-specific helpers. The source name remains available for display.
 See [address math](address-math.md), [register defaults](defaults.md) and
 [interrupts](peripheral/interrupts.md) for how those settings apply to peripherals.
 
-Code: `regforge/readers/svd/device/device.py`, `regforge/naming/device/cpu.py`, `regforge/arch.py`, `regforge/writers/html/device/cpu.py`.
-
-Tests: `tests/naming/device/test_device.py`, `tests/naming/device/test_cpu.py`, `tests/writers/html/device/test_cpu_html.py`, `tests/writers/c/test_cpu.py`.
+[CMSIS-SVD](../formats/svd.md#device) · [HTML reference](../targets/html.md) · [C header](../targets/c.md)

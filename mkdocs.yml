@@ -29,6 +29,7 @@ markdown_extensions:
   - toc:
       permalink: true
   - tables
+  - md_in_html
   - fenced_code
   - admonition
   - pymdownx.superfences
@@ -52,13 +53,13 @@ nav:
           - Fields: rules/device/peripheral/register/field/fields.md
           - Enumerated values: rules/device/peripheral/register/field/enum_set/enums.md
           - Data types: rules/device/peripheral/register/data-types.md
-          - Side effects and write constraints: rules/device/peripheral/register/side-effects.md
+          - Register and field access: rules/device/peripheral/register/side-effects.md
   - Concepts:
       - Arrays and copies: rules/device/peripheral/arrays.md
       - Alternate views: rules/device/peripheral/alternates.md
       - Inheritance: rules/device/peripheral/derived.md
       - Defaults: rules/device/defaults.md
-      - Access: rules/device/access.md
+      - Access permissions: rules/device/access.md
       - Address math: rules/device/address-math.md
   - Input formats:
       - CMSIS-SVD: rules/formats/svd.md

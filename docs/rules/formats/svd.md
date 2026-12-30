@@ -1,17 +1,13 @@
 # CMSIS-SVD
 
-How an SVD file is read: which elements become which values, and how those
-values are parsed. The rules that act on them are in the rule pages, linked
-from each section.
-
-Code: `regforge/readers/svd/` (one parser class per element, in a folder tree that mirrors the
-IR: `device/`, `device/peripheral/`, and so on down to `enum_set/`).
-Tests: `tests/readers/svd/` (the same tree, one test file per parser; the tests that read a
-whole file are in `whole_file/`).
+A CMSIS-SVD file describes the registers on one device. Use
+`regforge device.svd -o device.html` to inspect addresses, fields and access
+settings. The [examples](#worked-examples) pair each SVD declaration with its
+generated C header.
 
 ## Device
 
-| Element | Becomes | Default when absent |
+| Element | Meaning | Default when absent |
 |---|---|---|
 | `<name>` | device name | `"device"` |
 | `<vendor>`, `<series>`, `<version>`, `<description>` | metadata for the output banner | absent |
@@ -21,14 +17,11 @@ whole file are in `whole_file/`).
 | `<width>` | data bus width in bits | `32` |
 | `<size>`, `<access>`, `<resetValue>`, `<resetMask>` | device-level register defaults | absent |
 | `<cpu>` | the processor description | absent |
-| `<vendorExtensions>` | kept verbatim as text, never interpreted | absent |
+| `<vendorExtensions>` | stored as text | absent |
 
 ## CPU
 
-Every field is optional, and several apply only to Arm Cortex-M. A reader for
-another architecture leaves them absent rather than guessing.
-
-| Element | Becomes |
+| Element | Meaning |
 |---|---|
 | `<name>`, `<revision>`, `<endian>` | core identity |
 | `<mpuPresent>`, `<fpuPresent>`, `<vtorPresent>` | capability flags |
@@ -38,90 +31,54 @@ another architecture leaves them absent rather than guessing.
 
 ## Peripheral
 
-| Element | Becomes | Notes |
-|---|---|---|
-| `<name>` | peripheral name | |
-| `<baseAddress>` | absolute base | defaults to `0` |
-| `<description>` | comment text | |
-| `derivedFrom` | the base it copies from | an **XML attribute**, not a child element; may name a `<dim>` copy, or the template itself (then its first copy) |
-| `<groupName>` | family label | see [families.md](../device/peripheral/families.md) |
-| `<headerStructName>` | requested struct name | see [naming.md](../device/peripheral/naming.md) |
-| `<prependToName>`, `<appendToName>` | put around every register name of the peripheral | clusters walked; inherited through `derivedFrom`; applied after the names a file can refer to are matched, so `derivedFrom` and `alternateRegister` still name the register as declared |
-| `<size>`, `<access>`, `<resetValue>`, `<resetMask>` | peripheral-level defaults | see [defaults.md](../device/defaults.md) |
-| `<addressBlock>` | declared footprint, repeatable | see [address-blocks.md](../device/peripheral/address-blocks.md) |
-| `<interrupt>` | a vector, repeatable | see [interrupts.md](../device/peripheral/interrupts.md) |
-| `<registers><register>` | the registers | |
-| `<registers><cluster>` | a register group, see [Cluster](#cluster) | see [clusters.md](../device/peripheral/cluster/clusters.md) |
-| `<dim>`, `<dimIncrement>`, `<dimIndex>` | a template for several copies, see [Arrays](#arrays) | see [arrays.md](../device/peripheral/arrays.md) |
+A peripheral starts at `baseAddress` (default `0`). Its `registers` element
+contains registers and clusters.
+
+| Element or attribute | Purpose |
+|---|---|
+| `name`, `description` | Instance name and description |
+| `groupName`, `headerStructName` | [Family](../device/peripheral/families.md) and requested type name |
+| `prependToName`, `appendToName` | [Affixes](../device/peripheral/naming.md#register-prefixes-and-suffixes) for every register, including those in clusters |
+| `derivedFrom` | XML attribute naming a [base peripheral](../device/peripheral/derived.md) |
+| `size`, `access`, `resetValue`, `resetMask` | [Defaults](../device/defaults.md) for registers |
+| `addressBlock` | [Register, buffer or reserved region](../device/peripheral/address-blocks.md) |
+| `interrupt` | [Interrupt name and vector number](../device/peripheral/interrupts.md) |
+| `dim`, `dimIncrement`, `dimIndex` | [Repeated instances](#arrays) |
 
 ## Cluster
 
-A `<cluster>` groups registers inside a peripheral at an offset of its own. Its
-registers and nested clusters are read the same way as a peripheral's, with
-offsets relative to the cluster.
-
-| Element | Becomes | Notes |
-|---|---|---|
-| `<name>` | cluster name | |
-| `<addressOffset>` | offset from the enclosing peripheral or cluster, in address units | defaults to `0` |
-| `<description>` | comment text | |
-| `derivedFrom` | the cluster it copies from | an **XML attribute**; parsed and reported, not resolved yet |
-| `<headerStructName>` | the vendor's name for the cluster's struct type | |
-| `<size>`, `<access>`, `<resetValue>`, `<resetMask>` | cluster-level defaults, one rung below the peripheral's | see [defaults.md](../device/defaults.md) |
-| `<register>` | the registers, as direct children | |
-| `<cluster>` | nested clusters, as direct children | |
-| `<dim>`, `<dimIncrement>`, `<dimIndex>` | a template for several copies, see [Arrays](#arrays) | see [arrays.md](../device/peripheral/arrays.md) |
+A [cluster](../device/peripheral/cluster/clusters.md) groups registers and
+nested clusters at an `addressOffset` relative to its parent. Place each
+`register` or `cluster` directly inside the cluster. A cluster can supply
+register defaults and a `headerStructName`. Cluster inheritance produces a warning.
 
 ## Register
 
-| Element | Becomes | Default |
-|---|---|---|
-| `<name>` | register name | `""` |
-| `<addressOffset>` | offset from the base, in address units | `0` |
-| `<size>`, `<resetValue>`, `<resetMask>`, `<access>` | resolved through the defaults chain | absent |
-| `<description>` | comment text | absent |
-| `<fields><field>` | the bit fields | none |
-| `<dim>`, `<dimIncrement>`, `<dimIndex>` | a template for several copies, see [Arrays](#arrays) | see [arrays.md](../device/peripheral/arrays.md) |
-| `<alternateRegister>`, `<alternateGroup>` | another view of the register named, see [Alternate registers](#alternate-registers) | see [alternates.md](../device/peripheral/alternates.md) |
-| `derivedFrom` | the register it copies from, see [Derived registers](#derived-registers) | an **XML attribute**; none |
+`addressOffset` is relative to the enclosing cluster or peripheral and defaults
+to `0`. The [defaults](../device/defaults.md) supply missing `size`, `access`,
+`resetValue` and `resetMask`. Use `fields` to describe individual bit ranges.
+
+| Setting | Reference |
+|---|---|
+| `dataType` | [Storage width](../device/peripheral/register/data-types.md) |
+| `readAction`, `modifiedWriteValues`, `writeConstraint`, `protection` | [Register and field access](../device/peripheral/register/side-effects.md) |
+| `alternateRegister`, `alternateGroup` | [Alternate registers](#alternate-registers) |
 
 ## Derived registers
 
-`derivedFrom` on a `<register>` names the register it takes what it leaves unsaid
-from: a name in the same peripheral or cluster, or a path from the peripheral down
-(`PORT.PMUX0_%s`, `CH.CTRL`). The attribute is kept as written; the resolve pass
-copies the base's `size`, `resetValue`, `resetMask`, `access`, `description`,
-`displayName`, `dataType`, `protection`, side-effect settings and fields into the
-register wherever it states none of its own. A field of the same name replaces the
-base's field in place and any other field it writes is added. Its own name, offset,
-`<dim>` and `<alternateRegister>` stay. The rules, including what happens to a
-`%s` template, are in [derived.md](../device/peripheral/derived.md#registers).
+`<register derivedFrom="CH.CTRL">` copies missing properties and fields
+from `CH.CTRL`. A field with the same name replaces the inherited field.
+See [Inheritance](../device/peripheral/derived.md) for name lookup and overrides.
 
 ## Alternate registers
 
-`<alternateRegister>` names another register of the same peripheral or
-cluster that describes the same word with a different layout. Both are read
-as registers; the name is kept as written and matched after expansion, so it
-may name a `%s` template or a `[%s]` array.
-
-```xml
-<register><name>CCMR1_Output</name><addressOffset>0x18</addressOffset></register>
-<register>
-  <name>CCMR1_Input</name><alternateRegister>CCMR1_Output</alternateRegister>
-  <addressOffset>0x18</addressOffset>
-</register>
-```
-
-`<alternateGroup>` names the mode or function a register serves. It is kept on
-the register as a label and links nothing by itself. The schema also lets a name
-be reused in another group: when another register of the block has the same name,
-the grouped one is renamed `NAME_GROUP` and, if the two sit at one offset, is a view
-of `NAME`. A group on a name nothing else uses changes nothing. What the pair
-becomes is decided by [alternates.md](../device/peripheral/alternates.md#rule-7-alternategroup-is-a-label-only-a-shared-name-renames).
+`alternateRegister` refers to another register at the same offset.
+`alternateGroup` labels a mode. Registers called `DR` in different modes can
+have different field layouts. See [Alternate views](../device/peripheral/alternates.md).
 
 ## Field
 
-The bit range can be written three ways, and all three are accepted:
+All three forms below select bits 4 through 7.
 
 | Form | Example |
 |---|---|
@@ -129,111 +86,25 @@ The bit range can be written three ways, and all three are accepted:
 | `<bitOffset>` + `<bitWidth>` | `4` and `4` |
 | `<lsb>` + `<msb>` | `4` and `7` |
 
-Each `<enumeratedValues>` block becomes one set on the field, since a field may
-carry a read set and a write set. The set keeps its `<name>`, `<headerEnumName>`,
-`<usage>` (`read-write` when absent) and `derivedFrom`, which makes the set a copy of
-another (see [derived.md](../device/peripheral/derived.md#rule-6-a-derived-set-is-a-copy)); its
-`<enumeratedValue>` entries become the field's named constants. The schema gives an entry a `<value>`
-or `<isDefault>`, never both. A catch-all `<isDefault>` entry has no number and is
-kept as the entry for all other values. A `<value>` may write some bits as `x`
-(`#01xx`, or `0b01xx`): the bits read as 0 in the value and are recorded as
-don't-care. An entry with neither is skipped, because there is nothing to name.
-The C writer reads the values of all sets together and writes a constant for each
-plain number, none for a catch-all or a pattern; it does not yet act on `<usage>`.
-A `derivedFrom` set already holds its base's entries by then.
-
-`<dim>`, `<dimIncrement>` and `<dimIndex>` are read on a field too, with the
-increment in bits; see [Arrays](#arrays).
+Use `enumeratedValues` to name values for `read`, `write` or `read-write`
+(default). A value can be a number, a pattern such as `#01xx` or a fallback
+with `isDefault=true`. See [Enumerated values](../device/peripheral/register/field/enum_set/enums.md).
 
 ## Arrays
 
-The reader collects the [CMSIS-SVD array elements](https://open-cmsis-pack.github.io/svd-spec/latest/elem_special.html)
-on a peripheral, cluster, register or field into one `Dim`. Expansion creates a
-`DimOrigin` for each individually named copy. The model can then collect those
-copies into an `ArrayGroup`. Only the declaration appears in XML.
-See [copies and views](../device/peripheral/arrays.md#copies-and-views) for a worked example.
-
-| Element | Becomes |
+| Element | Meaning |
 |---|---|
-| `<dim>` | number of copies. A zero count drops the declaration with a warning |
-| `<dimIncrement>` | the distance between two neighbouring copies: address units on a peripheral, cluster or register, bits on a field |
-| `<dimIndex>` | the labels that replace `%s`; absent means `0`, `1`, `2`, ... |
-| `<dimName>` | a name for the type the copies share; see [naming.md](../device/peripheral/naming.md) |
-| `<dimArrayIndex>` | names for an array's indices, each an `<enumeratedValue>` with a `<value>` |
-| `<dimArrayIndex><headerEnumName>` | optional name for the set of index names, retained in `Dim.header_enum_name` and displayed in HTML |
+| `dim` | Number of copies |
+| `dimIncrement` | Spacing in address units, or bits for fields |
+| `dimIndex` | Labels to substitute for `%s`, such as `A-D` or `0-3,7`. Defaults to consecutive numbers from zero. |
+| `dimName` | Suggested name for the shared type |
+| `dimArrayIndex` | Names for numeric indices, with an optional `headerEnumName` |
 
-`<dimIndex>` is a comma-separated list; any entry may be a range:
-
-| Written | Labels |
-|---|---|
-| `A,B,C` | `A`, `B`, `C` |
-| `0-3` | `0`, `1`, `2`, `3` |
-| `A-D` | `A`, `B`, `C`, `D` |
-| `0-3,7` | `0`, `1`, `2`, `3`, `7` |
-| `3-0` | `0`, `1`, `2`, `3`, and the reader reports the reversed range |
-
-The reader only turns the text into labels. How many there are, and whether
-they can end an identifier, is judged when the template is expanded; see
-[arrays.md](../device/peripheral/arrays.md#rule-4-labels-come-from-dimindex-else-from-0).
-
-A file that cannot be expanded is refused when it is read, the way a field
-with no bit range is:
-
-| Case | Result |
-|---|---|
-| `%s` in a name without `<dim>` | error |
-| a negative `<dim>` or `<dimIncrement>` | error |
-
-A `<dim>` on a name without `%s` is not refused. Every copy would be the same
-identifier, so expansion appends the index (`UART` with `<dim>` 4 gives `UART0`
-to `UART3`) and reports it; put `%s` in the name to choose where the index goes.
-
-A missing increment produces an error during expansion and leaves one
-instance. Stray `<dimIncrement>`, `<dimIndex>`, `<dimName>` or
-`<dimArrayIndex>` tags without a count are ignored with a warning. A derived
-peripheral can inherit a missing count from its base template.
-
-Index names may cover any subset of the array. The reader warns and skips
-entries without a number. Expansion [checks the index names and values](../device/peripheral/arrays.md#rule-6-dimname-names-the-type-dimarrayindex-names-the-indices)
-against the resolved count. Checking whether the step fits a register
-requires its size, which can be inherited during defaults resolution.
-
-## Kept, not yet acted on
-
-These are read into the IR, but the C header does not use them yet. (The HTML reference
-shows a register's protection and the side effects of registers and fields, and the
-[side-effect rules](../device/peripheral/register/side-effects.md) check them against the access.) On a register:
-`<displayName>`, `<dataType>`, `<protection>`, `<modifiedWriteValues>`, `<readAction>` and
-[`<writeConstraint>`](../device/peripheral/register/side-effects.md#write-constraints)
-(`writeAsRead`, `useEnumeratedValues`, `range`). On a field: the last
-three. On an address block: `<protection>`. At device, peripheral and cluster level:
-`<protection>`, as the default for the registers below. That is every place the schema
-allows `<protection>`, except the CPU's SAU configuration (see below). A spelling that
-differs from the schema's only in case is read as the schema's word, and any other value
-outside its list is read as absent; both are noted, for every tag with a closed list (see
-[access.md](../device/access.md#reading-every-value-is-kept-or-noted)).
-
-## Not read
-
-These are in the SVD schema but do not affect output today:
-
-| Element | Status |
-|---|---|
-| `alternateCluster` | not parsed |
-| `alternatePeripheral` | not parsed; see [address-blocks.md](../device/peripheral/address-blocks.md) |
-| `<headerSystemFilename>` | not applied |
-| `<sauRegionsConfig>` (the CPU's SAU regions, with `protectionWhenDisabled`) | not parsed; none of the 2,459 SVD files in three public collections uses it |
-
-`<vendorExtensions>` is kept as text so nothing is lost, but its contents are
-never interpreted.
-
-
-Code: `regforge/readers/svd/` (one parser class per element).
-Tests: `tests/readers/svd/`.
+For `PWM%s` with `dim=2` and `dimIndex=A,B`, the instance names are
+`PWMA` and `PWMB`. See [Arrays](../device/peripheral/arrays.md) for
+indexed members and invalid declarations.
 
 ## Integers
-
-The schema allows three notations, and all are accepted:
 
 | Written | Value |
 |---|---|
@@ -242,54 +113,33 @@ The schema allows three notations, and all are accepted:
 | `0b1010` | 10 |
 | `#1010` | 10 |
 
-`#` is the SVD spelling for binary and appears in real vendor files.
-
 ## Booleans
 
-The schema says `true` / `false`, but vendors also write `1` / `0`. Both are
-accepted:
-
-| Written | Value |
-|---|---|
-| `true`, `1` | true |
-| `false`, `0` | false |
-| anything else | absent |
-
-An unrecognised value is treated as absent rather than as false, so a typo does
-not silently assert that a feature is missing.
+`true` and `1` mean true. `false` and `0` mean false. Other values count as absent.
 
 ## Text
 
-Text is stripped of surrounding whitespace. Line breaks inside the text are
-kept, because descriptions and licence text are multi-line.
-
-| In the file | Value |
-|---|---|
-| `<groupName>UART</groupName>` | `UART` |
-| `<groupName>  UART  </groupName>` | `UART` |
-| `<groupName>   </groupName>` | `""` — empty, so rules skip it |
-| `<groupName></groupName>` | absent |
-| element not present | absent |
-
-The last two differ in the model but behave the same in every rule, because both
-an empty string and an absent value are skipped.
+Leading and trailing whitespace is removed. Internal line breaks are preserved.
 
 ## Missing values
 
-A missing element becomes an absent value, never a guess. Where the schema
-defines a default, that default is used and is listed in
-[above](#device); where it does not, the value stays absent and any
-rule that needs it reports that it is missing.
+The [device table](#device) lists the defaults. A field requires a bit range.
+A template containing `%s` requires `dim`.
+
+## Unsupported elements
+
+`alternateCluster`, `alternatePeripheral`, `headerSystemFilename` and
+`sauRegionsConfig` have no effect on output. Regforge stores `vendorExtensions`
+as text without interpreting the contents.
 
 ## Worked examples
 
-The complete input for each rule example. The C each one produces is on the
-[C target page](../targets/c.md#worked-examples), and the rule it demonstrates
-is linked from its heading.
-
 ### Naming precedence
 
-Demonstrates [naming.md](../device/peripheral/naming.md#rule-1-type-name-precedence). A peripheral declaring `headerStructName`, so the type is named `can_node_t` rather than `can_t` from its `groupName`.
+[C output](../targets/c.md#naming-precedence)
+
+<details markdown="1">
+<summary>Show SVD declaration</summary>
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -314,11 +164,14 @@ Demonstrates [naming.md](../device/peripheral/naming.md#rule-1-type-name-precede
 </device>
 ```
 
-Produces [this C](../targets/c.md#naming-precedence).
+</details>
 
 ### One group becoming two types
 
-Demonstrates [naming.md](../device/peripheral/naming.md#rule-2-naming-the-types-when-one-group-becomes-several). `FPU` and `FPU_CPACR` share `groupName=FPU` but have different registers, so two types are emitted and the peripheral called `FPU` takes the plain name.
+[C output](../targets/c.md#one-group-becoming-two-types)
+
+<details markdown="1">
+<summary>Show SVD declaration</summary>
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -344,11 +197,14 @@ Demonstrates [naming.md](../device/peripheral/naming.md#rule-2-naming-the-types-
 </device>
 ```
 
-Produces [this C](../targets/c.md#one-group-becoming-two-types).
+</details>
 
 ### Two peripherals sharing one type
 
-Demonstrates [families.md](../device/peripheral/families.md#rule-1-grouping-follows-derivedfrom-and-groupname). `UART1` derives from `UART0`, so one struct is emitted with two instance pointers.
+[C output](../targets/c.md#two-peripherals-sharing-one-type)
+
+<details markdown="1">
+<summary>Show SVD declaration</summary>
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -373,11 +229,14 @@ Demonstrates [families.md](../device/peripheral/families.md#rule-1-grouping-foll
 </device>
 ```
 
-Produces [this C](../targets/c.md#two-peripherals-sharing-one-type).
+</details>
 
 ### A registers block and a buffer block
 
-Demonstrates [address-blocks.md](../device/peripheral/address-blocks.md#rule-1-usage-decides-what-is-emitted). The buffer window becomes one array member, and the size assert covers both blocks.
+[C output](../targets/c.md#a-registers-block-and-a-buffer-block)
+
+<details markdown="1">
+<summary>Show SVD declaration</summary>
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -401,11 +260,14 @@ Demonstrates [address-blocks.md](../device/peripheral/address-blocks.md#rule-1-u
 </device>
 ```
 
-Produces [this C](../targets/c.md#a-registers-block-and-a-buffer-block).
+</details>
 
 ### Inherited register properties
 
-Demonstrates [defaults.md](../device/defaults.md#rule-1-the-inheritance-chain). Neither register declares a size; both take it from the device `<width>`, and `SR` overrides access.
+[C output](../targets/c.md#inherited-register-properties)
+
+<details markdown="1">
+<summary>Show SVD declaration</summary>
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -427,11 +289,14 @@ Demonstrates [defaults.md](../device/defaults.md#rule-1-the-inheritance-chain). 
 </device>
 ```
 
-Produces [this C](../targets/c.md#inherited-register-properties).
+</details>
 
 ### A peripheral array with a register array
 
-Demonstrates [arrays.md](../device/peripheral/arrays.md#rule-2-names-is-copies-names-is-an-array). `PWM%s` becomes `PWMA` and `PWMB`, one family; `CC[%s]` is one packed array member with an indexed macro; `DT%s` is two separately placed registers.
+[C output](../targets/c.md#a-peripheral-array-with-a-register-array)
+
+<details markdown="1">
+<summary>Show SVD declaration</summary>
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -456,11 +321,14 @@ Demonstrates [arrays.md](../device/peripheral/arrays.md#rule-2-names-is-copies-n
 </device>
 ```
 
-Produces [this C](../targets/c.md#a-peripheral-array-with-a-register-array).
+</details>
 
 ### A cluster array
 
-Demonstrates [clusters.md](../device/peripheral/cluster/clusters.md#rule-2-a-cluster-arrays-element-is-padded-to-the-stride). `CH[%s]` becomes one nested type, padded to the stride and size-asserted, used as `CH[DMA_CH_COUNT]`, with indexed macros for its registers.
+[C output](../targets/c.md#a-cluster-array)
+
+<details markdown="1">
+<summary>Show SVD declaration</summary>
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -487,11 +355,14 @@ Demonstrates [clusters.md](../device/peripheral/cluster/clusters.md#rule-2-a-clu
 </device>
 ```
 
-Produces [this C](../targets/c.md#a-cluster-array).
+</details>
 
 ### An alternate register pair
 
-Demonstrates [alternates.md](../device/peripheral/alternates.md). `CCMR1_Input` names `CCMR1_Output` as its `alternateRegister`, so the word at `0x0C` is one union `CCMR1` with a member per view, asserted for offset and size, and each view keeps its own field macros.
+[C output](../targets/c.md#an-alternate-register-pair)
+
+<details markdown="1">
+<summary>Show SVD declaration</summary>
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -521,4 +392,4 @@ Demonstrates [alternates.md](../device/peripheral/alternates.md). `CCMR1_Input` 
 </device>
 ```
 
-Produces [this C](../targets/c.md#an-alternate-register-pair).
+</details>

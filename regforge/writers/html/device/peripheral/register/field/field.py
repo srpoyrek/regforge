@@ -46,11 +46,11 @@ class FieldHtml(ElementHtml):
             if field_.dim is not None and field_.dim.array:
                 array += " (bits and reset shown for element 0)"
             notes.insert(0, array)
-        several = len(field_.enum_sets) > 1
+        groups = field_.populated_enum_sets
+        several = len(groups) > 1
         sets = [
             self._enum_set.render(s, self.direction_label(s, several), field_.bit_width)
-            for s in field_.enum_sets
-            if s.values
+            for s in groups
         ]
         return self._fill(
             "field.html.j2",

@@ -1,11 +1,4 @@
-"""The layout of the rule pages: they nest as the elements do, and what they name exists.
-
-A rule page sits in the folder of the highest element it is about, the folder that element's IR
-class sits in: device > peripheral > register > field > enumerated set, a cluster beside the
-register. The pages of the two sides of the pipeline, an input format and an output target, stay
-in their own folders. Two things rot silently when files move: a page missing from the
-navigation, and a path on a ``Code:`` or ``Tests:`` line that is no longer there.
-"""
+"""Check site navigation, page placement and source references."""
 
 import re
 from pathlib import Path
@@ -41,13 +34,11 @@ def _ids(page: Path) -> str:
     return page.relative_to(DOCS).as_posix()
 
 
-def _named_paths(page: Path) -> list[str]:
-    """The repository paths a page names in its ``Code:`` and ``Tests:`` paragraphs."""
-    found: list[str] = []
-    for paragraph in page.read_text(encoding="utf-8").split("\n\n"):
-        if paragraph.startswith(("Code:", "Tests:")):
-            found += re.findall(r"`((?:regforge|tests)/[^`\s]*)`", paragraph)
-    return found
+def _sources(page: Path) -> dict[str, list[str]]:
+    text = page.read_text(encoding="utf-8")
+    if not text.startswith("---\n"):
+        return {}
+    return yaml.safe_load(text.split("---\n", 2)[1])
 
 
 def test_the_folders_nest_as_the_elements_contain_one_another():
@@ -68,14 +59,19 @@ def test_a_rule_page_sits_in_the_folder_of_an_element(page):
 
 
 @pytest.mark.parametrize("page", _rule_pages(), ids=_ids)
-def test_a_rule_page_says_where_its_code_and_tests_are(page):
-    text = page.read_text(encoding="utf-8")
-    assert "Code:" in text and "Tests:" in text, f"{_ids(page)} names no code or no tests"
+def test_rule_metadata_lists_sources_and_tests(page):
+    sources = _sources(page)
+    for kind, prefix in (("code", "regforge/"), ("tests", "tests/")):
+        assert sources[kind]
+        assert all(path.startswith(prefix) for path in sources[kind])
 
 
 @pytest.mark.parametrize("page", _pages(), ids=_ids)
 def test_every_path_a_page_names_exists(page):
-    missing = [path for path in _named_paths(page) if not (ROOT / path).exists()]
+    sources = _sources(page)
+    paths = sources.get("code", []) + sources.get("tests", [])
+    paths += re.findall(r"`((?:regforge|tests)/[^`\s]*)`", page.read_text(encoding="utf-8"))
+    missing = [path for path in paths if not (ROOT / path).exists()]
     assert not missing, f"{_ids(page)} names paths that are not there: {missing}"
 
 

@@ -149,3 +149,14 @@ def test_oversized_ignores_the_catch_all_and_counts_the_widest_pattern_bit():
     )
     assert [v.name for v in wide.oversized(2)] == ["P"]
     assert wide.oversized(3) == []
+
+
+def test_constants_exclude_patterns_and_defaults():
+    a = EnumeratedValue("ON", 0)
+    b = EnumeratedValue("ON", 2, dont_care=1)
+    c = EnumeratedValue("Other", None, is_default=True)
+    group = EnumSet([a, b, c])
+    assert group.by_name()["ON"] == [a, b]
+    assert group.defaults == [c]
+    assert group.explicit_values == [a, b]
+    assert group.constants == [("ON", 0)]

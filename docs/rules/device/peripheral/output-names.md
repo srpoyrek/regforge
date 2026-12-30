@@ -1,3 +1,18 @@
+---
+code:
+  - regforge/naming/identifier.py
+  - regforge/naming/collision.py
+  - regforge/writers/html/naming.py
+  - regforge/writers/c/naming.py
+  - regforge/writers/c/convention.py
+tests:
+  - tests/naming/test_identifier.py
+  - tests/naming/test_collision.py
+  - tests/writers/html/test_naming.py
+  - tests/writers/c/test_naming.py
+  - tests/writers/c/test_convention.py
+---
+
 # HTML and C conventions
 
 Regforge resolves a hardware name once. Each writer decides how to show it.
@@ -60,6 +75,4 @@ writer = CWriter(convention=RegisterTypes())
 Use `writer.render(device)` with a resolved device. Keep numeric suffixes
 distinct so the writer can resolve collisions.
 
-Code: `regforge/naming/identifier.py`, `regforge/naming/collision.py`, `regforge/writers/html/naming.py`, `regforge/writers/c/naming.py`, `regforge/writers/c/convention.py`.
-
-Tests: `tests/naming/test_identifier.py`, `tests/naming/test_collision.py`, `tests/writers/html/test_naming.py`, `tests/writers/c/test_naming.py`, `tests/writers/c/test_convention.py`.
+[CMSIS-SVD](../../formats/svd.md#peripheral) · [HTML reference](../../targets/html.md) · [C header](../../targets/c.md)
