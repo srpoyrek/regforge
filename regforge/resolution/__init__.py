@@ -22,7 +22,7 @@ read does are in ``register/``::
       placeholder.py           is_placeholder_name: ``Reserved`` and its kin
       collector.py             collect: the one place that knows the whole device
       device/                  AccessResolution
-        peripheral/
+        peripheral/            DimResolution, DimOriginResolution, ArrayGroupResolution
           register/            BitResolution, DataTypeResolution, ModifiedWriteValuesResolution,
                                ReadActionResolution, WriteConstraintResolution
             field/             FieldResolution
@@ -38,6 +38,13 @@ from regforge.resolution.collector import collect as collect
 from regforge.resolution.collision import Collision as Collision
 from regforge.resolution.collision import CollisionResolution as CollisionResolution
 from regforge.resolution.device.access import AccessResolution as AccessResolution
+from regforge.resolution.device.peripheral.array_group import (
+    ArrayGroupResolution as ArrayGroupResolution,
+)
+from regforge.resolution.device.peripheral.dim import DimResolution as DimResolution
+from regforge.resolution.device.peripheral.dim_origin import (
+    DimOriginResolution as DimOriginResolution,
+)
 from regforge.resolution.device.peripheral.register.bit import BitResolution as BitResolution
 from regforge.resolution.device.peripheral.register.data_type import (
     DataTypeResolution as DataTypeResolution,

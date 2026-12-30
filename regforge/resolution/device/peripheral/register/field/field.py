@@ -175,24 +175,27 @@ class FieldResolution(CollisionResolution):
         fields.
         """
         findings: list[Finding] = []
-        past: dict[str, list[FieldResolution]] = {}
-        total: dict[str, int] = {}
+        past: dict[tuple[str, int], list[FieldResolution]] = {}
+        total: dict[tuple[str, int], int] = {}
         for resolution in fields:
             template = resolution.field.expanded_from
             if template is None:
                 findings += resolution.findings()
                 continue
             findings += resolution.content_findings()
-            total[template] = total.get(template, 0) + 1
+            origin = resolution.field.origin
+            key = origin.key if origin is not None else (template, 0)
+            total[key] = total.get(key, 0) + 1
             if not resolution.field.fits_in(resolution.width):
-                past.setdefault(template, []).append(resolution)
-        for template, copies in past.items():
+                past.setdefault(key, []).append(resolution)
+        for key, copies in past.items():
+            template = key[0]
             names = f"{copies[0].field.name}..{copies[-1].field.name}"
             findings.append(
                 Finding(
                     Severity.ERROR,
                     f"{copies[0].where}.{template}: {names} ({len(copies)} of its "
-                    f"{total[template]} copies) run past the {copies[0].width}-bit register",
+                    f"{total[key]} copies) run past the {copies[0].width}-bit register",
                 )
             )
         return findings
@@ -241,5 +244,7 @@ class FieldResolution(CollisionResolution):
             raise TypeError("a field is compared with another field")
         template = self.field.expanded_from
         if template is not None and template == other.field.expanded_from:
-            return []
+            left, right = self.field.origin, other.field.origin
+            if left is None or right is None or left.key == right.key:
+                return []
         return self.same_name(other) + self._shared_bits(other)

@@ -147,20 +147,20 @@ increment in bits; see [Arrays](#arrays).
 
 ## Arrays
 
-`<dim>`, `<dimIncrement>` and `<dimIndex>` may appear on a peripheral, a
-cluster, a register or a field, and mean the same on each: the element is a
-template, `<dim>` copies of it exist, `<dimIncrement>` apart, and `%s` in the
-name is replaced by each copy's label. The reader stores the three values as
-read and leaves the template in place; a later pass expands it. The rules that
-act on them are in [arrays.md](../device/peripheral/arrays.md).
+The reader collects the [CMSIS-SVD array elements](https://open-cmsis-pack.github.io/svd-spec/latest/elem_special.html)
+on a peripheral, cluster, register or field into one `Dim`. Expansion creates a
+`DimOrigin` for each individually named copy. The model can then collect those
+copies into an `ArrayGroup`. Only the declaration appears in XML.
+See [copies and views](../device/peripheral/arrays.md#copies-and-views) for a worked example.
 
 | Element | Becomes |
 |---|---|
-| `<dim>` | the number of copies; at least 1 |
+| `<dim>` | number of copies. A zero count drops the declaration with a warning |
 | `<dimIncrement>` | the distance between two neighbouring copies: address units on a peripheral, cluster or register, bits on a field |
 | `<dimIndex>` | the labels that replace `%s`; absent means `0`, `1`, `2`, ... |
 | `<dimName>` | a name for the type the copies share; see [naming.md](../device/peripheral/naming.md) |
 | `<dimArrayIndex>` | names for an array's indices, each an `<enumeratedValue>` with a `<value>` |
+| `<dimArrayIndex><headerEnumName>` | optional name for the set of index names, retained in `Dim.header_enum_name` and displayed in HTML |
 
 `<dimIndex>` is a comma-separated list; any entry may be a range:
 
@@ -182,18 +182,21 @@ with no bit range is:
 | Case | Result |
 |---|---|
 | `%s` in a name without `<dim>` | error |
-| a negative `<dim>` | error |
+| a negative `<dim>` or `<dimIncrement>` | error |
 
 A `<dim>` on a name without `%s` is not refused. Every copy would be the same
 identifier, so expansion appends the index (`UART` with `<dim>` 4 gives `UART0`
 to `UART3`) and reports it; put `%s` in the name to choose where the index goes.
-Nor is a `<dim>` of 0 or a `<dim>` without `<dimIncrement>`: both are stored as
-read and judged by expansion (dropped, or kept as one instance), and a
-`<dimIncrement>` with no `<dim>` is noted by the reader and ignored; see
-[arrays.md](../device/peripheral/arrays.md#rule-1-expansion-runs-first-and-only-copies).
 
-The stride is not judged here. Whether `<dimIncrement>` fits the element needs
-the resolved register size, which exists only after defaults resolution.
+A missing increment produces an error during expansion and leaves one
+instance. Stray `<dimIncrement>`, `<dimIndex>`, `<dimName>` or
+`<dimArrayIndex>` tags without a count are ignored with a warning. A derived
+peripheral can inherit a missing count from its base template.
+
+Index names may cover any subset of the array. The reader warns and skips
+entries without a number. Expansion [checks the index names and values](../device/peripheral/arrays.md#rule-6-dimname-names-the-type-dimarrayindex-names-the-indices)
+against the resolved count. Checking whether the step fits a register
+requires its size, which can be inherited during defaults resolution.
 
 ## Kept, not yet acted on
 

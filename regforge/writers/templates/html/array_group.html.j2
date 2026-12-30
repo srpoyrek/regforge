@@ -1,0 +1,13 @@
+<tr>
+<td><b>{{ pattern }}</b>{% if group %} ({{ group }}){% endif %}<small>{{ kind }}{% if dim.name %} · {{ dim.name }}{% endif %}</small></td>
+<td>{{ dim.length }}</td><td class="mono">{{ step }}</td>
+<td>
+{% for target, name in members %}
+{% if target %}<a href="#{{ target }}">{{ name }}</a>{% else %}{{ name }}{% endif %}{% if dim.array %}[0{% if dim.length > 1 %}…{{ dim.length - 1 }}{% endif %}]{% endif %}{{ "," if not loop.last }}
+{% endfor %}
+{% if dim.header_enum_name %}<small>{{ dim.header_enum_name }}</small>{% endif %}
+{% for entry in dim.array_index %}
+<small>[{{ entry.label() if entry.is_pattern else entry.value }}] {{ entry.name }}{% if entry.description %} — {{ entry.description }}{% endif %}</small>
+{% endfor %}
+</td>
+</tr>

@@ -24,12 +24,19 @@ class DimOrigin:
             copy of one template shares it.
         index: This copy's number, from 0.
         label: The label this copy took in its name.
+        declaration: Source position among siblings before expansion, starting at zero.
     """
 
     template: str
     dim: Dim
     index: int
     label: str
+    declaration: int = 0
+
+    @property
+    def key(self) -> tuple[str, int]:
+        """Identify a declaration inside one parent, even when templates repeat."""
+        return self.template, self.declaration
 
     @property
     def count(self) -> int:
@@ -39,7 +46,7 @@ class DimOrigin:
     @property
     def offset(self) -> int:
         """This copy's distance from the first, in the template's units."""
-        return self.index * self.dim.stride
+        return self.dim.offset_of(self.index)
 
     @property
     def is_first(self) -> bool:

@@ -31,7 +31,6 @@ default) but *warns*, so the fallback is visible and auditable.
 from __future__ import annotations
 
 import copy
-import re
 from collections.abc import Iterator, Sequence
 from typing import NamedTuple, TypeVar
 
@@ -51,6 +50,7 @@ from .ir import (
     walk_clusters,
 )
 from .resolution.device.peripheral.alternate_set import AlternateSetResolution
+from .resolution.device.peripheral.dim import DimResolution
 
 _T = TypeVar("_T")
 _Named = TypeVar("_Named", Cluster, Peripheral, Register)
@@ -61,8 +61,6 @@ _COPY = "%s"
 _ARRAY = "[%s]"
 #: Separates the parts of a ``derivedFrom`` path: ``PORT.PMUX0_%s``, ``CH.CTRL``.
 _PATH_SEPARATOR = "."
-#: What a ``dimIndex`` label must look like to end up inside an identifier.
-_IDENTIFIER_TAIL = re.compile(r"[A-Za-z0-9_]+")
 
 
 def _first(*values: _T | None) -> _T | None:
@@ -86,27 +84,14 @@ def _strip(name: str) -> str:
     return name.replace(_ARRAY, "").replace(_COPY, "")
 
 
-def _keep_as_array(
-    element: Register | Cluster | Field, where: str, findings: list[Finding]
-) -> None:
-    """Drop ``[%s]`` from an element's name and keep its ``dim`` as the array shape.
-
-    Array elements are indexed ``0..count-1`` by the language, not by labels, so
-    a ``dimIndex`` on an array has nothing to name; it is reported and cleared.
-    A cluster array's type takes ``dimName`` when it has no ``headerStructName``.
-    """
+def _keep_as_array(element: Register | Cluster | Field) -> None:
+    """Retain the array shape after validation, with a bare name for the writers."""
     assert element.dim is not None
     element.name = element.name.replace(_ARRAY, "")
     element.dim.array = True
-    if element.dim.index is not None:
-        findings.append(
-            Finding(
-                Severity.WARNING,
-                f"{where}.{element.name}[%s]: dimIndex ignored -- array elements are "
-                f"indexed 0..{element.dim.length - 1} by the language, not by labels",
-            )
-        )
-        element.dim.index = None
+    element.dim.index = None
+    if isinstance(element, Register) and element.display_name:
+        element.display_name = _strip(element.display_name)
     if isinstance(element, Cluster) and not element.header_struct_name:
         element.header_struct_name = element.dim.name
 
@@ -114,139 +99,34 @@ def _keep_as_array(
 def _keep_one(element: Register | Cluster | Field | Peripheral, template: str) -> None:
     """Leave a template that cannot be expanded as a single, placeholder-free instance."""
     element.name = _strip(element.name)
+    if isinstance(element, Register) and element.display_name:
+        element.display_name = _strip(element.display_name)
     element.dim = None
     element.expanded_from = template
-
-
-def _plan(dim: Dim, name: str, where: str, findings: list[Finding]) -> list[str] | None:
-    """What to do with a template: its copies' labels, ``[]`` to drop it, ``None`` to keep one.
-
-    ``<dim>`` 0 declares nothing, so the element is dropped (warning). Without a
-    ``<dimIncrement>`` the copies' addresses are unknown, so the template stays
-    a single instance with its placeholder removed (error). A ``<dimIncrement>``
-    of 0 stacks every copy on one address (error); the copies are still made so
-    the overlap is reported where it lands.
-    """
-    if dim.length == 0:
-        findings.append(Finding(Severity.WARNING, f"{where}: <dim> 0 declares nothing -- dropped"))
-        return []
-    if dim.increment is None:
-        findings.append(
-            Finding(
-                Severity.ERROR,
-                f"{where}: <dim> {dim.length} without <dimIncrement> -- the copies' addresses "
-                f"are unknown; emitted as one instance, {_strip(name)}",
-            )
-        )
-        return None
-    if dim.increment == 0 and dim.length > 1:
-        findings.append(
-            Finding(
-                Severity.ERROR,
-                f"{where}: <dimIncrement> 0 puts all {dim.length} copies at one address",
-            )
-        )
-    return _labels(dim, where, findings)
-
-
-def _labels(dim: Dim, where: str, findings: list[Finding]) -> list[str]:
-    """The label for each copy, made usable: counted by ``dim``, identifier-clean, distinct.
-
-    ``dim`` is trusted for the count: missing labels take their index, extra
-    ones are dropped. A label that is not an identifier tail is rewritten with
-    underscores, or falls back to its index when nothing is left. Labels that
-    repeat would name two copies alike, which no header can hold, so the whole
-    list falls back to ``0..count-1``; that one is an error, the rest warnings.
-    """
-    if dim.index is None:
-        return [str(i) for i in range(dim.length)]
-    labels = list(dim.index)
-    if len(labels) != dim.length:
-        fix = (
-            "missing labels take their index"
-            if len(labels) < dim.length
-            else "extra labels dropped"
-        )
-        findings.append(
-            Finding(
-                Severity.WARNING,
-                f"{where}: dimIndex gives {len(labels)} label(s) for <dim> {dim.length} "
-                f"-- trusting <dim>: {fix}",
-            )
-        )
-        labels = labels[: dim.length] + [str(i) for i in range(len(labels), dim.length)]
-    for position, label in enumerate(labels):
-        if not _IDENTIFIER_TAIL.fullmatch(label):
-            cleaned = re.sub(r"[^A-Za-z0-9_]", "_", label).strip("_") or str(position)
-            findings.append(
-                Finding(
-                    Severity.WARNING,
-                    f"{where}: dimIndex label '{label}' is not an identifier -- using '{cleaned}'",
-                )
-            )
-            labels[position] = cleaned
-    if len(set(labels)) != len(labels):
-        findings.append(
-            Finding(
-                Severity.ERROR,
-                f"{where}: dimIndex labels repeat ({','.join(labels)}) -- two copies cannot "
-                f"share a name; falling back to 0..{dim.length - 1}",
-            )
-        )
-        labels = [str(i) for i in range(dim.length)]
-    return labels
-
-
-def _pattern(name: str, labels: list[str], where: str, findings: list[Finding]) -> str:
-    """The name with its placeholder: appended when missing, reported when repeated.
-
-    ``<dim>`` on a plain name would make every copy the same identifier, a C
-    redefinition, so the index (or label) goes on the end and the file is told
-    where it can say otherwise. The spec allows one ``%s``; a name with several
-    gets the same label in every one, which is what a reader would expect, and
-    is reported so the author can check that is what was meant.
-    """
-    if _COPY not in name:
-        findings.append(
-            Finding(
-                Severity.WARNING,
-                f"{where}: <dim> on a name without a %s placeholder -- copies are named "
-                f"{name}{labels[0]}..{name}{labels[-1]} (index appended) so the header "
-                "compiles; put %s in the name to choose where it goes",
-            )
-        )
-        return name + _COPY
-    if name.count(_COPY) > 1:
-        findings.append(
-            Finding(
-                Severity.WARNING,
-                f"{where}: name has {name.count(_COPY)} %s placeholders (the spec allows one) "
-                f"-- every occurrence takes the same label ({name.replace(_COPY, labels[0])})",
-            )
-        )
-    return name
 
 
 def _expand_fields(register: Register, where: str, findings: list[Finding]) -> None:
     """Expand the ``%s`` fields of ``register`` in place; the increment is in bits."""
     expanded: list[Field] = []
-    for field_ in register.fields:
+    for declaration, field_ in enumerate(register.fields):
         if field_.dim is None or field_.dim.array:
             expanded.append(field_)
             continue
         path = f"{where}.{field_.name}"
-        plan = _plan(field_.dim, field_.name, path, findings)
-        if plan is None:
+        rule = DimResolution(field_.dim, field_.name, path)
+        findings += rule.findings()
+        plan = rule.labels
+        if rule.keep_array:
+            _keep_as_array(field_)
+            expanded.append(field_)
+        elif plan is None:
             _keep_one(field_, field_.name)
             expanded.append(field_)
         elif not plan:
             continue  # <dim> 0: nothing to emit
-        elif _ARRAY in field_.name:
-            _keep_as_array(field_, where, findings)
-            expanded.append(field_)
         else:
-            pattern = _pattern(field_.name, plan, path, findings)
-            if field_.dim.stride < field_.bit_width:
+            pattern = rule.pattern
+            if field_.dim.stride and field_.dim.copies_overlap(field_.bit_width):
                 # Widths are known here, unlike register sizes, so the field
                 # overlap can be named at once; the copies are still made.
                 findings.append(
@@ -260,38 +140,44 @@ def _expand_fields(register: Register, where: str, findings: list[Finding]) -> N
                 clone = copy.deepcopy(field_)
                 clone.dim = None
                 clone.expanded_from = field_.name
-                clone.origin = DimOrigin(field_.name, field_.dim, index, label)
+                clone.origin = DimOrigin(field_.name, field_.dim, index, label, declaration)
                 clone.name = pattern.replace(_COPY, label)
-                clone.bit_offset = field_.bit_offset + index * field_.dim.stride
+                clone.bit_offset = field_.bit_offset + clone.origin.offset
                 expanded.append(clone)
     register.fields = expanded
 
 
-def _expand_register(register: Register, where: str, findings: list[Finding]) -> list[Register]:
+def _expand_register(
+    register: Register, where: str, findings: list[Finding], declaration: int
+) -> list[Register]:
     """The registers that replace ``register``: itself, its copies, or none for ``<dim>`` 0."""
     # Fields first, on the template, so every copy carries the expanded set.
     _expand_fields(register, f"{where}.{register.name}", findings)
     if register.dim is None or register.dim.array:
         return [register]
     path = f"{where}.{register.name}"
-    plan = _plan(register.dim, register.name, path, findings)
+    rule = DimResolution(register.dim, register.name, path)
+    findings += rule.findings()
+    plan = rule.labels
+    if rule.keep_array:
+        _keep_as_array(register)
+        return [register]
     if plan is None:
         _keep_one(register, register.name)
         return [register]
     if not plan:
         return []
-    if _ARRAY in register.name:
-        _keep_as_array(register, where, findings)
-        return [register]
-    pattern = _pattern(register.name, plan, path, findings)
+    pattern = rule.pattern
     copies: list[Register] = []
     for index, label in enumerate(plan):
         clone = copy.deepcopy(register)
         clone.dim = None
         clone.expanded_from = register.name
-        clone.origin = DimOrigin(register.name, register.dim, index, label)
+        clone.origin = DimOrigin(register.name, register.dim, index, label, declaration)
         clone.name = pattern.replace(_COPY, label)
-        clone.address_offset = register.address_offset + index * register.dim.stride
+        if register.display_name:
+            clone.display_name = register.display_name.replace(_COPY, label)
+        clone.address_offset = register.address_offset + clone.origin.offset
         copies.append(clone)
     return copies
 
@@ -305,14 +191,14 @@ def _expand_registers(
     about it, which every copy of a template declares too.
     """
     expanded: list[AlternateSet] = []
-    for alternate_set in sets:
+    for declaration, alternate_set in enumerate(sets):
         if alternate_set.is_alternate:
             for view in alternate_set.views:
                 _expand_fields(view, f"{where}.{view.name}", findings)
             expanded.append(alternate_set)
             continue
         register = alternate_set.primary
-        replacements = _expand_register(register, where, findings)
+        replacements = _expand_register(register, where, findings, declaration)
         if len(replacements) == 1 and replacements[0] is register:
             expanded.append(alternate_set)
         else:
@@ -323,24 +209,26 @@ def _expand_registers(
 def _expand_clusters(clusters: list[Cluster], where: str, findings: list[Finding]) -> list[Cluster]:
     """The cluster list with every ``%s`` template replaced by its copies, recursively."""
     expanded: list[Cluster] = []
-    for cluster in clusters:
+    for declaration, cluster in enumerate(clusters):
         path = f"{where}.{cluster.name}"
         cluster.alternate_sets = _expand_registers(cluster.alternate_sets, path, findings)
         cluster.clusters = _expand_clusters(cluster.clusters, path, findings)
         if cluster.dim is None or cluster.dim.array:
             expanded.append(cluster)
             continue
-        plan = _plan(cluster.dim, cluster.name, path, findings)
-        if plan is None:
+        rule = DimResolution(cluster.dim, cluster.name, path)
+        findings += rule.findings()
+        plan = rule.labels
+        if rule.keep_array:
+            _keep_as_array(cluster)
+            expanded.append(cluster)
+        elif plan is None:
             _keep_one(cluster, cluster.name)
             expanded.append(cluster)
         elif not plan:
             continue
-        elif _ARRAY in cluster.name:
-            _keep_as_array(cluster, where, findings)
-            expanded.append(cluster)
         else:
-            pattern = _pattern(cluster.name, plan, path, findings)
+            pattern = rule.pattern
             # The copies share one struct type: the vendor's headerStructName,
             # else its dimName, else the pattern's stem.
             type_name = cluster.header_struct_name or cluster.dim.name or _stem(pattern)
@@ -348,28 +236,28 @@ def _expand_clusters(clusters: list[Cluster], where: str, findings: list[Finding
                 clone = copy.deepcopy(cluster)
                 clone.dim = None
                 clone.expanded_from = cluster.name
-                clone.origin = DimOrigin(cluster.name, cluster.dim, index, label)
+                clone.origin = DimOrigin(cluster.name, cluster.dim, index, label, declaration)
                 clone.name = pattern.replace(_COPY, label)
-                clone.address_offset = cluster.address_offset + index * cluster.dim.stride
+                clone.address_offset = cluster.address_offset + clone.origin.offset
                 clone.header_struct_name = type_name
                 expanded.append(clone)
     return expanded
 
 
 def _inherit_dims(device: Device, findings: list[Finding]) -> None:
-    """Fill a derived peripheral's partial ``dim`` from its base template.
-
-    Runs before anything expands, while the base template is still there. The
-    derived peripheral's own values win; what it left unsaid comes from the
-    base. A base with no ``dim`` to give leaves the derived one a single
-    instance, and that is an error, since ``%s`` promised copies.
-    """
+    """Fill partial dimensions from their bases before expanding, in any source order."""
     by_name = {peripheral.name: peripheral for peripheral in device.peripherals}
-    for peripheral in device.peripherals:
+    resolving: set[int] = set()
+
+    def inherit(peripheral: Peripheral) -> None:
         dim = peripheral.dim
         if dim is None or dim.count is not None or peripheral.derived_from is None:
-            continue
+            return
         base = by_name.get(peripheral.derived_from)
+        if base is not None and id(base) not in resolving:
+            resolving.add(id(peripheral))
+            inherit(base)
+            resolving.remove(id(peripheral))
         source = base.dim if base is not None else None
         if source is None or source.count is None:
             findings.append(
@@ -380,67 +268,26 @@ def _inherit_dims(device: Device, findings: list[Finding]) -> None:
                 )
             )
             _keep_one(peripheral, peripheral.name)
-            continue
+            return
         peripheral.dim = Dim(
             count=source.count,
             increment=dim.increment if dim.increment is not None else source.increment,
             index=dim.index if dim.index is not None else source.index,
             name=dim.name or source.name,
             array_index=dim.array_index or source.array_index,
+            header_enum_name=dim.header_enum_name or source.header_enum_name,
         )
+
+    for peripheral in device.peripherals:
+        inherit(peripheral)
 
 
 def expand_dim(device: Device) -> list[Finding]:
-    """Expand every ``<dim>`` template into its copies, in place.
-
-    Runs first, straight after parsing, so a later ``derivedFrom`` can name a
-    copy and a derived peripheral that is itself a template is split before the
-    base's registers are copied into each shell.
-
-    A ``NAME%s`` template becomes ``count`` copies, each renamed with one label
-    and moved ``increment`` along -- address units for a peripheral, cluster or
-    register, bits for a field -- replacing the template at its position. A
-    ``NAME[%s]`` register, cluster or field is an array: it stays one element,
-    with the brackets dropped from its name and ``dim`` kept for the layout and
-    the writers. A peripheral is an instance, not an array (``UART[0]`` is not
-    an identifier), so ``[%s]`` on one is treated as ``%s`` and reported. A
-    template whose name has no ``%s`` at all gets the index appended (``UART``
-    becomes ``UART0``..) and is reported too: identical copies would collide.
-
-    A template can also fail to be one (see :func:`_plan`): ``<dim>`` 0 is
-    dropped with a warning, a missing ``<dimIncrement>`` keeps one instance
-    with an error, and a ``<dimIncrement>`` of 0 is an error whose copies are
-    still made so the overlap is reported where it lands. Every copy records
-    the template it came from in ``expanded_from``, so later reports can point
-    at the one declaration.
-
-    Labels come from ``dimIndex``, made usable first (see :func:`_labels`):
-    counted by ``dim``, cleaned to identifier tails, and distinct -- repeated
-    labels are an error, since two copies cannot share a name.
-
-    Peripheral copies form one family: the pattern's stem (``UART`` from
-    ``UART%s``) stands in for a missing ``groupName``, and ``dimName`` names
-    the type when no ``headerStructName`` does, so one type is emitted with
-    ``count`` instances. An interrupt whose name carries ``%s`` goes to every
-    copy with the label substituted (the vector is shared, which the writers
-    mark at each instance); one without ``%s`` stays on the first copy alone,
-    and the others are reported as having no vector of their own. Nothing
-    invents a vector increment: the spec has none.
-
-    A derived peripheral may leave ``<dim>`` to its base: :func:`_inherit_dims`
-    fills its partial ``Dim`` from the base template first, the derived one's
-    own values winning, so ``<dimIncrement>`` alone gives copies at the base's
-    count and labels but the derived stride.
-
-    Nothing here looks at sizes or strides: a register may still lack its
-    ``size`` (it comes from the device ``<width>`` in defaults resolution), so
-    whether a stride fits is left to the checks and the layout, which run later.
-    Mutates ``device`` in place and returns findings, warnings and errors.
-    """
+    """Validate dimensions, expand named copies and retain bracketed arrays before inheritance."""
     findings: list[Finding] = []
     _inherit_dims(device, findings)
     expanded: list[Peripheral] = []
-    for peripheral in device.peripherals:
+    for declaration, peripheral in enumerate(device.peripherals):
         peripheral.alternate_sets = _expand_registers(
             peripheral.alternate_sets, peripheral.name, findings
         )
@@ -448,24 +295,16 @@ def expand_dim(device: Device) -> list[Finding]:
         if peripheral.dim is None or peripheral.dim.array:
             expanded.append(peripheral)
             continue
-        pattern = peripheral.name
-        if _ARRAY in pattern:
-            findings.append(
-                Finding(
-                    Severity.WARNING,
-                    f"{pattern}: a peripheral is an instance, not an array -- emitted as "
-                    f"{peripheral.dim.length} separately named instances",
-                )
-            )
-            pattern = pattern.replace(_ARRAY, _COPY)
-        plan = _plan(peripheral.dim, peripheral.name, peripheral.name, findings)
+        rule = DimResolution(peripheral.dim, peripheral.name, peripheral.name, peripheral=True)
+        findings += rule.findings()
+        plan = rule.labels
         if plan is None:
             _keep_one(peripheral, peripheral.name)
             expanded.append(peripheral)
             continue
         if not plan:
             continue
-        pattern = _pattern(pattern, plan, peripheral.name, findings)
+        pattern = rule.pattern
         # An interrupt named with %s is per copy: the label goes in and the
         # vector is shared, which shared_vectors() marks at each instance. One
         # without %s stays on copy 0 alone -- several copies on one vector under
@@ -488,9 +327,9 @@ def expand_dim(device: Device) -> list[Finding]:
             clone = copy.deepcopy(peripheral)
             clone.dim = None
             clone.expanded_from = peripheral.name
-            clone.origin = DimOrigin(peripheral.name, peripheral.dim, index, label)
+            clone.origin = DimOrigin(peripheral.name, peripheral.dim, index, label, declaration)
             clone.name = pattern.replace(_COPY, label)
-            clone.base_address = peripheral.base_address + index * peripheral.dim.stride
+            clone.base_address = peripheral.base_address + clone.origin.offset
             # dimName names the type below headerStructName and above groupName;
             # giving it the headerStructName slot is exactly that precedence.
             if not clone.header_struct_name:
@@ -751,6 +590,8 @@ def _resolve_register_bases(device: Device) -> list[str]:
                     f"{label}: derivedFrom names the template '{wanted}' -- resolved to its "
                     f"first copy, {base.name}"
                 )
+            elif register.origin is not None and register.origin.count == len(found):
+                base = found[register.origin.index]
             else:
                 siblings = [r for r in site.registers if r.expanded_from == register.expanded_from]
                 if len(siblings) == len(found):

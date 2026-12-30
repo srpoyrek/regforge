@@ -46,6 +46,7 @@ class Dim:
         array_index: Names for the indices of an array (``<dimArrayIndex>``),
             each an :class:`EnumeratedValue`; empty when absent. A writer may
             emit them as index constants beside the array.
+        header_enum_name: Optional name of the index enumeration in dimArrayIndex.
     """
 
     count: int | None
@@ -54,6 +55,7 @@ class Dim:
     array: bool = False
     name: str | None = None
     array_index: list[EnumeratedValue] = field(default_factory=list)
+    header_enum_name: str | None = None
 
     @property
     def labels(self) -> list[str]:
@@ -105,6 +107,17 @@ class Dim:
         """The number of the copy that takes ``label``, or ``None`` if none does."""
         labels = self.labels
         return labels.index(label) if label in labels else None
+
+    def first_covering(self, offset: int, width: int) -> int | None:
+        """The first copy covering this relative position, even for overlapping copies."""
+        if offset < 0 or width <= 0 or self.length == 0:
+            return None
+        if self.stride == 0:
+            return 0 if offset < width else None
+        first = max(0, (offset - width) // self.stride + 1)
+        if first >= self.length or first * self.stride > offset:
+            return None
+        return first
 
     def extent(self, element_size: int) -> int:
         """The span from the start of the first copy to the end of the last."""

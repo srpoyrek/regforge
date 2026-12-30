@@ -570,3 +570,66 @@ def test_copies_follow_the_label_order_as_written():
         ("GPIOA", 0x100),
         ("GPIOB", 0x200),
     ]
+
+
+def test_register_display_names_use_the_effective_copy_label_and_keep_descriptions():
+    device = _with_registers(
+        Register(
+            "R%s", 0, display_name="Channel %s", description="Raw %s", dim=Dim(2, 4, ["A", "B"])
+        ),
+        Register("Q[%s]", 8, display_name="Queue[%s]", dim=Dim(2, 4)),
+        Register("S%s", 16, display_name="Single%s", dim=Dim(2, None)),
+    )
+    assert len(expand_dim(device)) == 1
+    registers = device.peripherals[0].registers
+    assert [r.display_name for r in registers] == ["Channel A", "Channel B", "Queue", "Single"]
+    assert registers[0].description == "Raw %s"
+
+
+def test_a_partial_derived_array_inherits_the_index_enum_name_and_values():
+    base = Dim(2, 4, array_index=[EnumeratedValue("RX", 0)], header_enum_name="Channels")
+    device = _device(
+        Peripheral("P%s", 0, dim=base), Peripheral("Q%s", 32, derived_from="P%s", dim=Dim(None, 8))
+    )
+    assert not expand_dim(device)
+    dim = device.peripherals[-1].origin.dim
+    assert (dim.stride, dim.header_enum_name, dim.array_index) == (8, "Channels", base.array_index)
+
+
+def test_an_unrolled_single_field_cannot_overlap_itself():
+    device = _with_registers(Register("R", 0, fields=[Field("F%s", 0, 2, dim=Dim(1, 0))]))
+    assert expand_dim(device) == []
+
+
+def test_partial_dimensions_follow_forward_references_through_multiple_bases():
+    device = _device(
+        Peripheral("C%s", 0x200, derived_from="B%s", dim=Dim(None, 16)),
+        Peripheral("B%s", 0x100, derived_from="A%s", dim=Dim(None, None, ["L", "H"])),
+        Peripheral("A%s", 0, dim=Dim(2, 4, header_enum_name="Channel")),
+    )
+    assert not expand_dim(device)
+    assert [p.name for p in device.peripherals] == ["CL", "CH", "BL", "BH", "A0", "A1"]
+    assert device.peripherals[1].base_address == 0x210
+    assert device.peripherals[1].origin.dim.header_enum_name == "Channel"
+
+
+def test_a_cycle_of_partial_dimensions_reports_a_missing_count_without_recursing():
+    device = _device(
+        Peripheral("A%s", 0, derived_from="B%s", dim=Dim(None, 4)),
+        Peripheral("B%s", 0x100, derived_from="A%s", dim=Dim(None, 8)),
+    )
+    assert len(_messages(expand_dim(device), Severity.ERROR)) == 2
+    assert [p.name for p in device.peripherals] == ["A", "B"]
+
+
+def test_two_slices_of_a_derived_name_each_inherit_their_own_base_by_index():
+    device = _with_registers(
+        Register("A%s", 0, dim=Dim(2, 4), display_name="A%s"),
+        Register("B%s", 8, dim=Dim(2, 4), display_name="B%s"),
+        Register("R%s", 16, dim=Dim(2, 4), derived_from="A%s"),
+        Register("R%s", 24, dim=Dim(2, 4, ["2", "3"]), derived_from="B%s"),
+    )
+    assert not expand_dim(device)
+    assert not resolve_derived(device)
+    copies = device.peripherals[0].registers[4:]
+    assert [r.display_name for r in copies] == ["A0", "A1", "B0", "B1"]

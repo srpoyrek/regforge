@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from regforge.finding import Finding
 from regforge.ir import Device, Peripheral, Register, walk_clusters
 from regforge.resolution.base import Resolution
+from regforge.resolution.device.peripheral.array_group import check_groups
 from regforge.resolution.device.peripheral.register.data_type import DataTypeResolution
 from regforge.resolution.device.peripheral.register.field.field import FieldResolution
 from regforge.resolution.device.peripheral.register.modified_write_values import (
@@ -78,9 +79,15 @@ def _fields(register: Register, size: int, where: str) -> list[Finding]:
 
 def collect(device: Device) -> list[Finding]:
     """Everything the resolution classes find wrong in ``device``, in one list."""
-    findings: list[Finding] = []
+    findings = check_groups(device.peripherals, device.name)
     for peripheral in device.peripherals:
+        findings += check_groups(peripheral.registers, peripheral.name)
+        findings += check_groups(peripheral.clusters, peripheral.name)
+        for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
+            findings += check_groups(cluster.registers, path)
+            findings += check_groups(cluster.clusters, path)
         for where, register in _registers(peripheral):
+            findings += check_groups(register.fields, where)
             if register.size is None:
                 continue  # without its width there are no bits to check
             findings += _effects(register, where)

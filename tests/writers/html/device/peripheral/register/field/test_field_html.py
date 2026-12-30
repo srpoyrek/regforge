@@ -90,3 +90,9 @@ def test_the_bits_label_spells_a_range_or_a_single_bit():
     renderer = FieldHtml(RenderContext.default())
     assert renderer.bits_label(Field("MODE", 1, 2)) == "[2:1]"
     assert renderer.bits_label(Field("EN", 3, 1)) == "[3]"
+
+
+def test_a_kept_field_identifies_the_copy_used_for_the_bits_and_reset_columns():
+    field = Field("A", 1, 2, dim=Dim(3, 2, array=True))
+    html = _render(Register("R", 0, size=8, reset_value=0x06), field)
+    assert "[2:1]" in html and "0x3" in html and "bits and reset shown for element 0" in html

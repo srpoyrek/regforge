@@ -164,6 +164,13 @@ header > .desc, .peripheral > .desc, .register > .desc, .alt { color: var(--mute
 .register .scroll { margin-top: 16px; border-radius: 8px; }
 footer { color: var(--muted); margin-top: 44px; font-size: 13px; }
 
+/* Array summary */
+.arrays { margin: 16px 0; }
+.arrays caption { padding: 9px 16px; text-align: left; font-weight: 600; border-bottom: 1px solid var(--rule); }
+.arrays small { display: block; color: var(--muted); font-size: .9em; }
+.arrays td:last-child { overflow-wrap: anywhere; }
+.arrays td.mono { white-space: nowrap; }
+
 /* Bit maps */
 .bitmap caption { text-align: left; font-weight: 600; padding: 7px 12px; border-bottom: 1px solid var(--rule); }
 .bitmap th { width: 60px; font-size: 12px; padding: 6px 10px; }
@@ -348,6 +355,21 @@ Licensed under the Apache License, Version 2.0.</pre>
 </header>
 <nav id="rf:peripherals" aria-label="Peripheral index">
 <h2>Peripherals <span class="count">16</span></h2>
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>PWM%s</b><small>Peripheral</small></td>
+<td>2</td><td class="mono">0x100 units</td>
+<td>
+<a href="#PWMA">PWMA</a>,
+<a href="#PWMB">PWMB</a>
+</td>
+</tr>
+
+</table>
+</div>
 <div class="scroll">
 <table class="peripheral-list">
 <tr><th>Peripheral</th><th>Base address</th><th>Interrupts</th><th>Description</th></tr>
@@ -440,6 +462,21 @@ Licensed under the Apache License, Version 2.0.</pre>
 </table>
 </div>
 
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>MODE%s</b><small>Field</small></td>
+<td>2</td><td class="mono">2 bits</td>
+<td>
+MODE0,
+MODE1
+</td>
+</tr>
+
+</table>
+</div>
 <div class="scroll">
 <table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
@@ -526,13 +563,27 @@ Licensed under the Apache License, Version 2.0.</pre>
 </table>
 </div>
 
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>OD</b><small>Field</small></td>
+<td>16</td><td class="mono">1 bits</td>
+<td>
+OD[0…15]
+</td>
+</tr>
+
+</table>
+</div>
 <div class="scroll">
 <table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[0]</td><td>OD</td><td>RW</td><td class="mono">0x0</td><td>
 <div class="desc">Port output data bit</div>
 <ul class="notes">
-<li>array of 16, 0x1 bits apart</li>
+<li>array of 16, 0x1 bits apart (bits and reset shown for element 0)</li>
 </ul>
 </td></tr>
 
@@ -1813,7 +1864,7 @@ Licensed under the Apache License, Version 2.0.</pre>
 <div class="meta">
 <span>Base address <b class="mono">0x40015000</b></span>
 <span>Group <b>PWM</b></span>
-<span>copy 1 of 2 of PWM%s</span>
+<span>copy 1 of 2 of PWM%s (label A)</span>
 </div>
 <div class="resources">
 <div>
@@ -1826,6 +1877,46 @@ Licensed under the Apache License, Version 2.0.</pre>
 </table>
 </div>
 </div>
+</div>
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>CC</b><small>Register</small></td>
+<td>4</td><td class="mono">0x4 units</td>
+<td>
+<a href="#PWMA.CC">CC</a>[0…3]
+</td>
+</tr>
+
+<tr>
+<td><b>CCI</b><small>Register</small></td>
+<td>4</td><td class="mono">0x4 units</td>
+<td>
+<a href="#PWMA.CCI">CCI</a>[0…3]
+</td>
+</tr>
+
+<tr>
+<td><b>DT%s</b><small>Register</small></td>
+<td>2</td><td class="mono">0x8 units</td>
+<td>
+<a href="#PWMA.DT0">DT0</a>,
+<a href="#PWMA.DT1">DT1</a>
+</td>
+</tr>
+
+<tr>
+<td><b>DTR%s</b><small>Register</small></td>
+<td>2</td><td class="mono">0x8 units</td>
+<td>
+<a href="#PWMA.DTR0">DTR0</a>,
+<a href="#PWMA.DTR1">DTR1</a>
+</td>
+</tr>
+
+</table>
 </div>
 <h3>Registers</h3>
 <div class="scroll">
@@ -2015,7 +2106,7 @@ Licensed under the Apache License, Version 2.0.</pre>
 <div class="meta">
 <span>Base address <b class="mono">0x40015100</b></span>
 <span>Group <b>PWM</b></span>
-<span>copy 2 of 2 of PWM%s</span>
+<span>copy 2 of 2 of PWM%s (label B)</span>
 </div>
 <div class="resources">
 <div>
@@ -2028,6 +2119,46 @@ Licensed under the Apache License, Version 2.0.</pre>
 </table>
 </div>
 </div>
+</div>
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>CC</b><small>Register</small></td>
+<td>4</td><td class="mono">0x4 units</td>
+<td>
+<a href="#PWMB.CC">CC</a>[0…3]
+</td>
+</tr>
+
+<tr>
+<td><b>CCI</b><small>Register</small></td>
+<td>4</td><td class="mono">0x4 units</td>
+<td>
+<a href="#PWMB.CCI">CCI</a>[0…3]
+</td>
+</tr>
+
+<tr>
+<td><b>DT%s</b><small>Register</small></td>
+<td>2</td><td class="mono">0x8 units</td>
+<td>
+<a href="#PWMB.DT0">DT0</a>,
+<a href="#PWMB.DT1">DT1</a>
+</td>
+</tr>
+
+<tr>
+<td><b>DTR%s</b><small>Register</small></td>
+<td>2</td><td class="mono">0x8 units</td>
+<td>
+<a href="#PWMB.DTR0">DTR0</a>,
+<a href="#PWMB.DTR1">DTR1</a>
+</td>
+</tr>
+
+</table>
 </div>
 <h3>Registers</h3>
 <div class="scroll">
@@ -2228,6 +2359,22 @@ Licensed under the Apache License, Version 2.0.</pre>
 </table>
 </div>
 </div>
+</div>
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>CH</b><small>Cluster</small></td>
+<td>4</td><td class="mono">0x10 units</td>
+<td>
+CH[0…3]
+<small>ChannelIndex</small><small>[0] RX — Receive channel</small>
+<small>[1] TX — Transmit channel</small>
+</td>
+</tr>
+
+</table>
 </div>
 <h3>Registers</h3>
 <div class="scroll">
@@ -2439,7 +2586,7 @@ Licensed under the Apache License, Version 2.0.</pre>
 
 </div>
 <footer>
-Generated by regforge 0.0.1 from <b>minimal.svd</b> (sha256 <span class="mono" title="bacfd7f497cce95694602a71a1233a0c889f99ea88cce238b6d3c674143d1421">bacfd7f497cce956</span>).<br>
+Generated by regforge 0.0.1 from <b>minimal.svd</b> (sha256 <span class="mono" title="249afce4d478507fa18e933fa8f63800fd104eb43953bf50e811fd0376b3fda2">249afce4d478507f</span>).<br>
 Command: <span class="mono">regforge tests/fixtures/svd/minimal.svd -o tests/golden/html/minimal.html</span>
 </footer>
 

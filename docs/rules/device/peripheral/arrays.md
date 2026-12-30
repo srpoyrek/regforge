@@ -7,10 +7,21 @@ An element that exists several times over is written once, as a template, with
 name where each copy's label goes. The three values mean the same thing on a
 peripheral, a cluster, a register and a field.
 
-Code: `regforge/resolve.py` (`expand_dim`), `regforge/ir/device/peripheral/dim_origin.py`,
-`regforge/ir/device/peripheral/array_group.py`, `regforge/layout.py`, `regforge/check.py`.
-Tests: `tests/resolve/test_dim.py`, `tests/resolve/test_dim_origin.py`,
-`tests/ir/device/peripheral/test_array_group.py`, `tests/core/test_layout.py`,
+Code: `regforge/readers/svd/device/peripheral/dim.py`,
+`regforge/resolve.py` (`expand_dim`), `regforge/ir/device/peripheral/dim_origin.py`,
+`regforge/ir/device/peripheral/array_group.py`, `regforge/resolution/device/peripheral/dim.py`,
+`regforge/resolution/device/peripheral/dim_origin.py`,
+`regforge/resolution/device/peripheral/array_group.py`,
+`regforge/writers/html/device/peripheral/array_group.py`,
+`regforge/layout.py`, `regforge/check.py`.
+
+Tests: `tests/readers/svd/whole_file/test_dim.py`,
+`tests/resolve/test_dim.py`, `tests/resolve/test_dim_origin.py`,
+`tests/ir/device/peripheral/test_array_group.py`, `tests/resolution/device/peripheral/test_dim_resolution.py`,
+`tests/resolution/device/peripheral/test_dim_origin_resolution.py`,
+`tests/resolution/device/peripheral/test_array_group_resolution.py`,
+`tests/writers/html/device/peripheral/test_array_group_html.py`,
+`tests/core/test_layout.py`,
 `tests/check/test_address_math.py`, `tests/writers/c/test_arrays.py`,
 `tests/writers/html/device/peripheral/test_dim_html.py`.
 
@@ -36,10 +47,19 @@ with `alternateRegister` set to `DT%s`.
 - **[`AlternateSet`](alternates.md)** reads across a row. `DT0` and `DTR0`
   describe the same word at `0x20`. The word at `0x28` has its own pair.
 
-HTML lists all four register names. Each entry identifies its copy number
+The [HTML reference](../../targets/html.md) shows separate **Arrays** rows for `DT%s` and `DTR%s`.
+Select any of the four register names. Each entry identifies its copy number
 and the other view at the same address. A [cluster](cluster/clusters.md)
 such as `CH[%s]` stays as one array with its `Dim`. There are no individual
 channel copies to carry a `DimOrigin` or form an `ArrayGroup`.
+
+A name can appear in two different declarations. For example, one
+`PIPE%sCTR` can declare indices 1–5 and a second can declare 6–9.
+`DimOrigin` records the declaration's position among its siblings before
+expansion. That keeps the two groups separate even in a peripheral that
+inherits both. A label of `6` on the second declaration still means copy
+number 0 there. When two declarations name different bases or alternate
+registers, each starts matching copies at index 0.
 
 ## Rule 1: expansion runs first and only copies
 
@@ -48,10 +68,9 @@ defaults, so a `derivedFrom="UART1"` can name a copy of `UART%s`, and a derived
 peripheral that is itself a template is split into shells before its base's
 registers are copied into each.
 
-Expansion copies and renames; it never judges a stride. A register may still
-have no `size` at that point (it arrives from the device `<width>` in defaults
-resolution), so whether the stride fits is left to the checks and the layout,
-which run later.
+Expansion checks the count, increment and labels before naming the copies.
+A register may inherit its size from the device later. The check for whether
+the increment fits that size runs after defaults have been resolved.
 
 ### Example
 
@@ -85,7 +104,7 @@ A template can also fail to be one:
 | `<dim>` 0 | nothing: the element is dropped; `WARNING` (it declares nothing) |
 | `<dim>` without `<dimIncrement>` | the copies' addresses are unknown: one instance, `UART`, with the placeholder removed; `ERROR` |
 | `<dimIncrement>` without `<dim>` | meaningless alone: ignored; `WARNING` from the reader |
-| `<dimIncrement>` 0 | every copy on one address; `ERROR`, and the copies are still made so the overlap is reported where it lands |
+| `<dimIncrement>` 0 | two or more copies share a position and report an `ERROR`. One copy has no neighbour to overlap |
 
 ## Rule 2: `NAME%s` is copies, `NAME[%s]` is an array
 
@@ -136,10 +155,13 @@ and [the whole header](../../targets/c.md#a-peripheral-array-with-a-register-arr
 | field `%s` copies | increment smaller than the width | `ERROR` at expansion (widths are known there); the copies are still made as written |
 | field, either spelling | reaching past the register width (9 x 4 bits in a 32-bit register) | `ERROR` after defaults, copies collapsed into one line; the C writer refuses it rather than wrap the mask |
 
-Both the finding and the refusal fire on the overlap case: the check runs first
-and names it, the writer refuses second. The comparison happens after defaults
-resolution, once every register has a size; see
-[address-math.md](../address-math.md#rule-4-addressunitbits-and-width-must-agree).
+A single copy has no neighbour, so its step alone cannot cause an overlap.
+The [address checks](../address-math.md#rule-4-addressunitbits-and-width-must-agree)
+run once register sizes are known. The layout refusals above apply to C.
+HTML still renders for inspection. If two elements of a field array cover
+the same bit, the bit map shows the first declared element covering it.
+For example, two 2-bit fields starting at bits 0 and 1 show `F[0]` on
+bits 0 and 1 and `F[1]` on bit 2. The terminal reports the overlap.
 
 ## Rule 4: labels come from `dimIndex`, else from 0
 
@@ -191,20 +213,43 @@ peripheral template and for a cluster, whether the cluster is copies (`CH%s`)
 or kept as an array (`CH[%s]`). On a register or field it names nothing, since
 neither has a type of its own.
 
-`dimArrayIndex` gives each index of an array a name. A kept array (register or
-cluster) emits them as constants beside its accessor -- see
-[targets/c.md](../../targets/c.md#array-members):
+`dimIndex` supplies text for a copy's **name**.
+`dimArrayIndex` gives a symbolic name to an **index**. In DemoMCU, the
+`DMA.CH` cluster has four channels. The SVD names just two of them.
 
-```c
-/* DMA.CH[2] index names (dimArrayIndex) */
-#define DC_DMA_CH_RX (0U)  /* receive channel */
-#define DC_DMA_CH_TX (1U)
+```xml
+<dim>4</dim>
+<dimIncrement>0x10</dimIncrement>
+<dimArrayIndex>
+  <headerEnumName>ChannelIndex</headerEnumName>
+  <enumeratedValue><name>RX</name><value>0</value></enumeratedValue>
+  <enumeratedValue><name>TX</name><value>1</value></enumeratedValue>
+</dimArrayIndex>
+<name>CH[%s]</name>
 ```
 
-On a `%s` template the names have nothing to attach to, since each copy already
-carries its label, and they are ignored without a finding.
+The HTML row shows `CH[0…3]`, `ChannelIndex`, `[0] RX` and `[1] TX`.
+Indices 2 and 3 are valid too. Each value must identify one index between
+0 and `dim - 1`. An out-of-range number or wildcard is an error. Repeated
+names and multiple names for one value produce warnings. An entry without
+a number is skipped with a reader warning.
+
+The [C writer](../../targets/c.md#array-members) emits index constants for a
+kept register or cluster array. A template expanded into separate members
+already gives each member a name, so C omits these constants there.
+
+```c
+/* DMA.CH[4] index names (dimArrayIndex) */
+#define DC_DMA_CH_RX (0U)  /* Receive channel */
+#define DC_DMA_CH_TX (1U)  /* Transmit channel */
+```
 
 ## Rule 7: copies are checked like anything written out, and reported as copies
+
+Each group is checked within its parent. A missing copy produces a warning.
+Inconsistent origins, repeated or out-of-range copy numbers, incorrect labels
+and positions that disagree with the declared step are errors. For example,
+`DT0` at `0x20` with a step of 8 puts `DT1` at `0x28`.
 
 After expansion a copy is an ordinary peripheral, cluster, register or field,
 so every check in [address-blocks.md](address-blocks.md) and
@@ -225,7 +270,9 @@ assumed to be bytes.
 
 Expansion runs before `derivedFrom`, so a derived peripheral can name a copy,
 and a derived peripheral that is itself a template is split into shells
-before its base's registers are copied into each. The remaining cases:
+before its base's registers are copied into each. Partial dimensions can
+follow a chain of base templates, including ones declared later in the file.
+A cycle without a count produces an error.
 
 | Case | Result |
 |---|---|
@@ -233,13 +280,14 @@ before its base's registers are copied into each. The remaining cases:
 | `derivedFrom="UART%s"`, the template itself | the template is gone once expanded, so the reference means its copies: resolved to the first copy, `UART0`, and re-pointed at it; `WARNING` |
 | `dim` on the derived peripheral | three shells, each then inheriting the base's registers |
 | base has `dim`, derived declares its own | the derived's own `dim` is used; no finding |
-| derived declares only `dimIncrement` (or `dimIndex`, `dimName`) | a partial `dim`: `dim` and whatever else is unsaid come from the base template, the derived stride wins; no finding. A base with no `dim` to give is an `ERROR`, and the derived peripheral stays one instance |
+| derived declares only `dimIncrement`, `dimIndex`, `dimName` or `dimArrayIndex` | a partial `dim`: `dim` and whatever else is unsaid come from the base template, the derived stride wins; no finding. A base with no `dim` to give is an `ERROR`, and the derived peripheral stays one instance |
 | `derivedFrom` on a register naming a template (`PMUX0_%s`) | the same ordering rule: a copy takes the copy of the same index, any other register the first copy with a `WARNING`; see [derived.md](derived.md#rule-4-a-base-that-is-a-template) |
 
 ## Corner cases
 
 | Case | Result |
 |---|---|
+| `%s` in a register’s `displayName` | Each copy gets its label, so `Channel %s` becomes `Channel A` for label `A`. A kept array drops the placeholder. |
 | `%s` in the description | Left as written. The spec substitutes in `name` (and `displayName`) only. |
 | `%s` without `dim`, a negative `dim` | Refused when the file is read; see [formats/svd.md](../../formats/svd.md#arrays). |
 | `dim` on a name without `%s` | Accepted with a warning. Every copy would be one identifier, so the index (or `dimIndex` label) is appended: `UART` with `dim` 4 becomes `UART0`..`UART3`. Put `%s` in the name to choose where it goes. |

@@ -25,6 +25,24 @@ or follow a shared address link to another view of the same word.
 override it for this page. The reference works without JavaScript and stores
 no preferences. Older browsers may show a single continuous page.
 
+## Read an array
+
+The **Arrays** table lists the template, count, step and members. Look on
+**Overview** for peripheral arrays, inside a peripheral for registers and
+clusters, and inside a register for fields. Field steps are in bits. Other
+steps use the device's address units.
+
+- Open <a href="minimal.html#PWMA" target="_blank" rel="noopener">PWMA</a>
+  and follow `DT1` in the `DT%s` row. It is the second copy, eight units
+  after `DT0`. Its shared address link leads to `DTR1`, the other view of
+  that word. The `DTR%s` row lists both raw views.
+- Open <a href="minimal.html#DMA" target="_blank" rel="noopener">DMA</a>.
+  The cluster `CH[0…3]` stays together. Its four channels start `0x10`
+  units apart. The SVD names channel 0 `RX` and channel 1 `TX`.
+
+See [array rules](../device/peripheral/arrays.md) for how these rows are built
+and which problems are reported in the terminal.
+
 ## Registers to explore
 
 Each link opens the full reference at the selected register.

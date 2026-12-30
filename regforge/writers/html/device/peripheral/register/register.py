@@ -7,6 +7,7 @@ from markupsafe import Markup
 from regforge.ir import Peripheral
 from regforge.writers.html.context import ElementHtml, RenderContext
 from regforge.writers.html.device.device_facts import DeviceFacts
+from regforge.writers.html.device.peripheral.array_group import ArrayGroupHtml
 from regforge.writers.html.device.peripheral.dim import DimHtml
 from regforge.writers.html.device.peripheral.placement import PlacedRegister
 from regforge.writers.html.device.peripheral.register.access import AccessHtml
@@ -29,6 +30,7 @@ class RegisterHtml(ElementHtml):
 
     def __init__(self, context: RenderContext) -> None:
         super().__init__(context)
+        self._arrays = ArrayGroupHtml(context)
         self._access = AccessHtml()
         self._bit_map = BitMapHtml(context)
         self._data_type = DataTypeHtml()
@@ -70,6 +72,7 @@ class RegisterHtml(ElementHtml):
             ],
             notes=notes,
             bit_map=self._bit_map.render(register, facts),
+            arrays=self._arrays.rows(register.fields),
             fields=[self._field.render(register, f) for f in register.fields],
         )
 

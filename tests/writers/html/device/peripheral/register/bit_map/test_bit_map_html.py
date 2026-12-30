@@ -79,3 +79,11 @@ def test_a_row_holds_as_many_bits_as_the_bus_is_wide():
     assert _render(sixteen, on_bus_of_64).count('class="numbers"') == 1
     wide = Register("WIDE", 0x0, size=64, fields=[Field("ALL", 0, 64)])
     assert _render(wide, on_bus_of_64).count('class="numbers"') == 1
+
+
+def test_overlapping_copies_have_only_the_declared_labels():
+    register = Register("R", 0, size=8, fields=[Field("F", 1, 2, dim=Dim(2, 1, array=True))])
+    html = _render(register)
+    assert '<td colspan="2" class="field">F[0]</td>' in html
+    assert '<td colspan="1" class="field">F[1]</td>' in html
+    assert "F[2]" not in html

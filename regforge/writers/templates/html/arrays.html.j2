@@ -1,0 +1,11 @@
+{% if arrays %}
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+{% for row in arrays %}
+{{ row }}
+{% endfor %}
+</table>
+</div>
+{% endif %}

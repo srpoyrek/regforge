@@ -43,6 +43,8 @@ class FieldHtml(ElementHtml):
         notes = self._side_effects.notes(field_)
         array = self._dim.note(field_, "bits")
         if array is not None:
+            if field_.dim is not None and field_.dim.array:
+                array += " (bits and reset shown for element 0)"
             notes.insert(0, array)
         several = len(field_.enum_sets) > 1
         sets = [

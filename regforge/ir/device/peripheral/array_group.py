@@ -55,17 +55,15 @@ def array_groups(elements: Sequence[T]) -> list[ArrayGroup[T]]:
 
     An element with no origin (a lone element, or an array kept whole) forms no group.
     """
-    members: dict[str, list[T]] = {}
-    recipes: dict[str, Dim] = {}
+    members: dict[tuple[str, int], list[T]] = {}
+    recipes: dict[tuple[str, int], Dim] = {}
     for element in elements:
         origin = element.origin
         if origin is not None:
-            members.setdefault(origin.template, []).append(element)
-            recipes.setdefault(origin.template, origin.dim)
-    return [
-        ArrayGroup(template, recipes[template], tuple(copies))
-        for template, copies in members.items()
-    ]
+            key = origin.key
+            members.setdefault(key, []).append(element)
+            recipes.setdefault(key, origin.dim)
+    return [ArrayGroup(key[0], recipes[key], tuple(copies)) for key, copies in members.items()]
 
 
 def compact(elements: Sequence[T]) -> list[T | ArrayGroup[T]]:
@@ -73,14 +71,14 @@ def compact(elements: Sequence[T]) -> list[T | ArrayGroup[T]]:
 
     The group stands where its first copy was. Everything else is passed through.
     """
-    groups = {group.template: group for group in array_groups(elements)}
-    placed: set[str] = set()
+    groups = iter(array_groups(elements))
+    placed: set[tuple[str, int]] = set()
     result: list[T | ArrayGroup[T]] = []
     for element in elements:
         origin = element.origin
         if origin is None:
             result.append(element)
-        elif origin.template not in placed:
-            placed.add(origin.template)
-            result.append(groups[origin.template])
+        elif origin.key not in placed:
+            placed.add(origin.key)
+            result.append(next(groups))
     return result

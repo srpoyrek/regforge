@@ -219,3 +219,15 @@ def test_a_resolved_set_declares_nothing_any_more():
     assert all(
         alternate_set.joins is None for alternate_set in device.peripherals[0].alternate_sets
     )
+
+
+def test_reused_alternate_templates_pair_by_index_within_each_declaration():
+    device = _device(
+        _alt(Register("A%s", 0, dim=Dim(2, 4))),
+        _alt(Register("B%s", 8, dim=Dim(2, 4))),
+        _alt(Register("R%s", 0, dim=Dim(2, 4)), of="A%s"),
+        _alt(Register("R%s", 8, dim=Dim(2, 4, ["2", "3"])), of="B%s"),
+    )
+    assert not expand_dim(device)
+    assert not resolve_alternates(device)
+    assert _names(device) == [("A0", "R0"), ("A1", "R1"), ("B0", "R2"), ("B1", "R3")]

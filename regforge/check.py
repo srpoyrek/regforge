@@ -113,7 +113,7 @@ def check_address_math(device: Device) -> list[Finding]:
             if cluster.dim is None:
                 continue
             contents = cluster_element_units(cluster, unit_bits)
-            if cluster.dim.stride < contents:
+            if cluster.dim.copies_overlap(contents):
                 findings.append(
                     Finding(
                         Severity.ERROR,
@@ -124,7 +124,7 @@ def check_address_math(device: Device) -> list[Finding]:
                 )
         for name, offset, register in _registers_with_offsets(peripheral):
             for field_ in register.fields:
-                if field_.dim is not None and field_.dim.stride < field_.bit_width:
+                if field_.dim is not None and field_.dim.copies_overlap(field_.bit_width):
                     findings.append(
                         Finding(
                             Severity.ERROR,
@@ -163,7 +163,7 @@ def check_address_math(device: Device) -> list[Finding]:
             if register.dim is not None:
                 stride = register.dim.stride
                 count = register.dim.length
-                if stride < units_per_register:
+                if register.dim.copies_overlap(units_per_register):
                     findings.append(
                         Finding(
                             Severity.ERROR,
@@ -419,15 +419,22 @@ def check_address_blocks(device: Device) -> list[Finding]:
             members.append((cluster, cluster.address_offset, span))
         # Copies of one <dim> template are reported together: sixteen near-identical
         # lines would bury the one declaration that needs fixing.
-        by_template: dict[str, list[tuple[str, int]]] = {}
+        by_template: dict[tuple[str, int, bool], list[tuple[str, int]]] = {}
+        totals: dict[tuple[str, int, bool], int] = {}
         for member, start, span in members:
             if not registers_blocks:
                 continue
+            key = (
+                member.expanded_from or "",
+                member.origin.declaration if member.origin is not None else 0,
+                isinstance(member, Cluster),
+            )
+            totals[key] = totals.get(key, 0) + 1
             end = start + span
             if any(b.offset <= start and end <= b.offset + b.size for b in registers_blocks):
                 continue
             if member.expanded_from is not None:
-                by_template.setdefault(member.expanded_from, []).append((member.name, start))
+                by_template.setdefault(key, []).append((member.name, start))
                 continue
             findings.append(
                 Finding(
@@ -435,8 +442,8 @@ def check_address_blocks(device: Device) -> list[Finding]:
                     f"{peripheral.name}.{member.name}: at offset {start:#x} lies {outside_block}",
                 )
             )
-        for template, copies in by_template.items():
-            total = sum(1 for member, _, _ in members if member.expanded_from == template)
+        for key, copies in by_template.items():
+            template, total = key[0], totals[key]
             if len(copies) == 1:
                 ((name, start),) = copies
                 findings.append(
@@ -520,7 +527,11 @@ def _overlap_origin(first: Peripheral, second: Peripheral) -> str:
     running into another peripheral is easy to miss by eye, because the base
     peripheral looks fine; the note says which copy it was.
     """
-    if first.expanded_from is not None and first.expanded_from == second.expanded_from:
+    if (
+        first.expanded_from is not None
+        and first.expanded_from == second.expanded_from
+        and (first.origin is None or second.origin is None or first.origin.key == second.origin.key)
+    ):
         return (
             f" -- both expanded from one <dim> declaration ({first.expanded_from}): its "
             "dimIncrement is smaller than the footprint"

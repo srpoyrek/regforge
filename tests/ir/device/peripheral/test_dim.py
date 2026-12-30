@@ -64,3 +64,26 @@ def test_copies_overlap_when_the_stride_is_smaller_than_an_element():
 
 def test_it_is_the_same_class_from_the_package_and_from_its_own_module():
     assert DimFromModule is Dim
+
+
+@pytest.mark.parametrize(
+    ("count", "step", "width", "expected"),
+    [
+        (0, 1, 1, [None, None, None]),
+        (1, 0, 2, [0, 0, None]),
+        (4, 0, 1, [0, None]),
+        (2, 1, 2, [0, 0, 1, None]),
+        (3, 2, 1, [0, None, 1, None, 2, None]),
+        (2, 2, 2, [0, 0, 1, 1, None]),
+    ],
+)
+def test_first_covering_honours_gaps_overlaps_and_array_bounds(count, step, width, expected):
+    dim = Dim(count, step)
+    assert dim.first_covering(-1, width) is None
+    assert dim.first_covering(0, 0) is None
+    assert [dim.first_covering(i, width) for i in range(len(expected))] == expected
+
+
+def test_array_index_enumeration_can_have_its_own_name():
+    dim = Dim(2, 4, name="Port", header_enum_name="PortIndex")
+    assert (dim.name, dim.header_enum_name) == ("Port", "PortIndex")

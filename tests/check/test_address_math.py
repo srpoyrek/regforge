@@ -139,3 +139,15 @@ def test_address_past_32_bits_is_an_error_naming_the_template():
     (message,) = _errors(check_address_math(device))
     assert "HI3: reaches 0x100000004, past the 32-bit address space" in message
     assert "(a copy expanded from HI%s)" in message
+
+
+def test_single_member_arrays_have_no_neighbour_to_overlap():
+    register = Register(
+        "R",
+        0,
+        size=32,
+        dim=Dim(1, 0, array=True),
+        fields=[Field("F", 0, 2, dim=Dim(1, 0, array=True))],
+    )
+    device = _dma(Cluster("CH", 0, registers=[register], dim=Dim(1, 0, array=True)))
+    assert _errors(check_address_math(device)) == []

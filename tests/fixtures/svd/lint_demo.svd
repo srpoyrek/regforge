@@ -162,6 +162,10 @@
           <dim>2</dim>
           <dimIncrement>0x10</dimIncrement>
           <dimIndex>A,B</dimIndex>
+          <!-- Index 2 is outside the two declared channels. -->
+          <dimArrayIndex>
+            <enumeratedValue><name>UNUSED</name><value>2</value></enumeratedValue>
+          </dimArrayIndex>
           <name>CH[%s]</name>
           <addressOffset>0x0</addressOffset>
           <register><name>CTRL</name><addressOffset>0x0</addressOffset><size>32</size><access>read-write</access></register>

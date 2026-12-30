@@ -74,6 +74,9 @@ class AlternateSetResolution(Resolution):
                 )
             )
             return copies[0], False
+        origin = self.register.origin
+        if origin is not None and origin.count == len(copies):
+            return copies[origin.index], False
         siblings = [c for c in self.candidates if c.expanded_from == self.register.expanded_from]
         if len(siblings) != len(copies):
             findings.append(

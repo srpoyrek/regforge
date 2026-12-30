@@ -93,6 +93,8 @@ interrupts, a register table, and for every register its offset and address,
 size, access, reset value and mask, bit map, fields and enumerated values
 (including catch-all entries and don't-care patterns such as `0b01xx`), the
 registers that share its address, and notes on what reading or writing it does.
+The **Arrays** table shows each [array declaration](docs/rules/device/peripheral/arrays.md),
+its count and step, named indices and links to expanded registers.
 The file works offline and needs no scripts. Choose a peripheral or **All
 registers** and follow links between alternate views. The default **System**
 theme follows the device appearance, with **Light** and **Dark** overrides.

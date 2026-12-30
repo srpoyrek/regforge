@@ -41,3 +41,15 @@ def test_the_reset_is_the_bits_own_value_or_an_en_dash():
     assert [BitHtml().reset(bit) for bit in with_reset] == ["1", "0", "1", "0"]
     without = Register("R", 0x0, size=2).bits()
     assert [BitHtml().reset(bit) for bit in without] == [NO_VALUE, NO_VALUE]
+
+
+def test_zero_increment_uses_the_first_copy_without_dividing_by_zero():
+    field = Field("F", 1, 2, dim=Dim(2, 0, array=True))
+    bits = Register("R", 0, size=4, fields=[field]).bits()
+    assert [BitHtml().label(bit) for bit in bits] == ["", "F[0]", "F[0]", ""]
+
+
+def test_overlap_cannot_invent_a_copy_beyond_the_last_index():
+    field = Field("F", 0, 2, dim=Dim(2, 1, array=True))
+    bits = Register("R", 0, size=4, fields=[field]).bits()
+    assert [BitHtml().label(bit) for bit in bits] == ["F[0]", "F[0]", "F[1]", ""]

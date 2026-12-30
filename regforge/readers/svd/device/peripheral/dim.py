@@ -55,29 +55,17 @@ class DimParser(ElementParser):
         self._value = EnumeratedValueParser()
 
     def parse(self, element: ET.Element, name: str, derived: bool = False) -> Dim | None:
-        """Return the ``<dim>`` group of ``element``, or ``None`` when it has none.
-
-        Only ``%s`` with no ``<dim>``, and a negative ``<dim>``, are refused here,
-        like a field with no bit range. A ``<dim>`` of 0, or one with no
-        ``<dimIncrement>``, is stored as read: expansion reports it and drops the
-        element or keeps one instance. A ``<dimIncrement>`` with no ``<dim>`` is
-        noted and ignored -- unless the element carries ``derivedFrom``, in which
-        case a ``%s`` name, ``<dimIncrement>``, ``<dimIndex>`` or ``<dimName>`` with no
-        ``<dim>`` is a partial ``Dim`` that expansion completes from the base
-        template (``derived``). Labels are only parsed here; how
-        many there are and whether they are usable names is judged by expansion,
-        which can report at the element's path. The stride is not looked at: it
-        needs the resolved register size, which exists only after defaults.
-        """
+        """Read an array declaration, allowing partial dimensions on derived peripherals."""
         warnings = self.context.warnings
         count = child_int(element, "dim")
         if count is None:
-            written = ("dimIncrement", "dimIndex", "dimName")
-            if "%s" not in name and all(child_text(element, tag) is None for tag in written):
+            tags = ("dimIncrement", "dimIndex", "dimName", "dimArrayIndex")
+            written = [tag for tag in tags if element.find(tag) is not None]
+            if "%s" not in name and not written:
                 return None
             if not derived:
-                if child_text(element, "dimIncrement") is not None:
-                    warnings.append(f"{name}: <dimIncrement> without <dim> -- ignored")
+                for tag in written:
+                    warnings.append(f"{name}: <{tag}> without <dim> -- ignored")
                 if "%s" in name:
                     raise ValueError(f"{name!r} has a %s placeholder but no <dim>")
                 return None
@@ -88,18 +76,26 @@ class DimParser(ElementParser):
         # A missing <dimIncrement> stays None: expansion reports it and keeps one
         # instance, since the copies' addresses are unknown.
         increment = child_int(element, "dimIncrement")
+        if increment is not None and increment < 0:
+            raise ValueError(f"{name!r}: <dimIncrement> cannot be negative, got {increment}")
         index_text = child_text(element, "dimIndex")
         index = None
         if index_text is not None:
             notes: list[str] = []
             index = parse_dim_index(index_text, notes)
             warnings += [f"{name}: {note}" for note in notes]
+        entries = []
+        for node in element.findall("./dimArrayIndex/enumeratedValue"):
+            entry = self._value.parse(node)
+            if entry is None or entry.value is None:
+                warnings.append(f"{name}: <dimArrayIndex> entry without a number -- ignored")
+            else:
+                entries.append(entry)
         return Dim(
             count=count,
             increment=increment,
             index=index,
-            name=child_text(element, "dimName"),
-            array_index=self._value.parse_all(
-                element, "./dimArrayIndex/enumeratedValue", numbered_only=True
-            ),
+            name=child_text(element, "dimName") or None,
+            array_index=entries,
+            header_enum_name=child_text(element, "./dimArrayIndex/headerEnumName") or None,
         )

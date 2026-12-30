@@ -15,7 +15,8 @@ class BitHtml(LeafHtml):
         field = bit.field
         if field is None or field.dim is None:
             return 0
-        return (bit.position - field.bit_offset) // field.dim.stride
+        index = field.dim.first_covering(bit.position - field.bit_offset, field.bit_width)
+        return index if index is not None else 0
 
     def key(self, bit: Bit) -> tuple[int, int] | None:
         """What makes neighbouring bits one cell: the same field, the same copy of it."""

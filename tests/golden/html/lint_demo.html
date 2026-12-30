@@ -164,6 +164,13 @@ header > .desc, .peripheral > .desc, .register > .desc, .alt { color: var(--mute
 .register .scroll { margin-top: 16px; border-radius: 8px; }
 footer { color: var(--muted); margin-top: 44px; font-size: 13px; }
 
+/* Array summary */
+.arrays { margin: 16px 0; }
+.arrays caption { padding: 9px 16px; text-align: left; font-weight: 600; border-bottom: 1px solid var(--rule); }
+.arrays small { display: block; color: var(--muted); font-size: .9em; }
+.arrays td:last-child { overflow-wrap: anywhere; }
+.arrays td.mono { white-space: nowrap; }
+
 /* Bit maps */
 .bitmap caption { text-align: left; font-weight: 600; padding: 7px 12px; border-bottom: 1px solid var(--rule); }
 .bitmap th { width: 60px; font-size: 12px; padding: 6px 10px; }
@@ -378,6 +385,89 @@ All registers
 </header>
 <nav id="rf:peripherals" aria-label="Peripheral index">
 <h2>Peripherals <span class="count">41</span></h2>
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>TMRX%s</b><small>Peripheral</small></td>
+<td>2</td><td class="mono">0x100 units</td>
+<td>
+<a href="#TMRX0">TMRX0</a>,
+<a href="#TMRX1">TMRX1</a>
+</td>
+</tr>
+
+<tr>
+<td><b>TMRY</b><small>Peripheral</small></td>
+<td>2</td><td class="mono">0x100 units</td>
+<td>
+<a href="#TMRY0">TMRY0</a>,
+<a href="#TMRY1">TMRY1</a>
+</td>
+</tr>
+
+<tr>
+<td><b>TMRZ%s</b><small>Peripheral</small></td>
+<td>3</td><td class="mono">0x100 units</td>
+<td>
+<a href="#TMRZ0">TMRZ0</a>,
+<a href="#TMRZ1">TMRZ1</a>,
+<a href="#TMRZ2">TMRZ2</a>
+</td>
+</tr>
+
+<tr>
+<td><b>SAME%s</b><small>Peripheral</small></td>
+<td>2</td><td class="mono">0x0 units</td>
+<td>
+<a href="#SAME0">SAME0</a>,
+<a href="#SAME1">SAME1</a>
+</td>
+</tr>
+
+<tr>
+<td><b>OVL%s</b><small>Peripheral</small></td>
+<td>2</td><td class="mono">0x100 units</td>
+<td>
+<a href="#OVL0">OVL0</a>,
+<a href="#OVL1">OVL1</a>
+</td>
+</tr>
+
+<tr>
+<td><b>SER%s</b><small>Peripheral</small></td>
+<td>4</td><td class="mono">0x100 units</td>
+<td>
+<a href="#SER0">SER0</a>,
+<a href="#SER1">SER1</a>,
+<a href="#SER2">SER2</a>,
+<a href="#SER3">SER3</a>
+</td>
+</tr>
+
+<tr>
+<td><b>SERX%s</b><small>Peripheral</small></td>
+<td>4</td><td class="mono">0x200 units</td>
+<td>
+<a href="#SERX0">SERX0</a>,
+<a href="#SERX1">SERX1</a>,
+<a href="#SERX2">SERX2</a>,
+<a href="#SERX3">SERX3</a>
+</td>
+</tr>
+
+<tr>
+<td><b>TMRU%s</b><small>Peripheral</small></td>
+<td>2</td><td class="mono">0x100 units</td>
+<td>
+<a href="#TMRU0">TMRU0</a>,
+<a href="#TMRU1">TMRU1</a>
+</td>
+</tr>
+
+</table>
+</div>
 <div class="scroll">
 <table class="peripheral-list">
 <tr><th>Peripheral</th><th>Base address</th><th>Interrupts</th><th>Description</th></tr>
@@ -1175,6 +1265,21 @@ All registers
 <div class="meta">
 <span>Base address <b class="mono">0x40057000</b></span>
 </div>
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>CH</b><small>Cluster</small></td>
+<td>2</td><td class="mono">0x10 units</td>
+<td>
+CH[0…1]
+<small>[2] UNUSED</small>
+</td>
+</tr>
+
+</table>
+</div>
 <h3>Registers</h3>
 <div class="scroll">
 <table class="register-list">
@@ -1584,6 +1689,20 @@ All registers
 </div>
 </div>
 </div>
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>CH</b><small>Register</small></td>
+<td>4</td><td class="mono">0x8 units</td>
+<td>
+<a href="#PWMX.CH">CH</a>[0…3]
+</td>
+</tr>
+
+</table>
+</div>
 <h3>Registers</h3>
 <div class="scroll">
 <table class="register-list">
@@ -1632,6 +1751,35 @@ All registers
 </table>
 </div>
 </div>
+</div>
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>DATA%s</b><small>Register</small></td>
+<td>16</td><td class="mono">0x4 units</td>
+<td>
+<a href="#FIFOX.DATA0">DATA0</a>,
+<a href="#FIFOX.DATA1">DATA1</a>,
+<a href="#FIFOX.DATA2">DATA2</a>,
+<a href="#FIFOX.DATA3">DATA3</a>,
+<a href="#FIFOX.DATA4">DATA4</a>,
+<a href="#FIFOX.DATA5">DATA5</a>,
+<a href="#FIFOX.DATA6">DATA6</a>,
+<a href="#FIFOX.DATA7">DATA7</a>,
+<a href="#FIFOX.DATA8">DATA8</a>,
+<a href="#FIFOX.DATA9">DATA9</a>,
+<a href="#FIFOX.DATA10">DATA10</a>,
+<a href="#FIFOX.DATA11">DATA11</a>,
+<a href="#FIFOX.DATA12">DATA12</a>,
+<a href="#FIFOX.DATA13">DATA13</a>,
+<a href="#FIFOX.DATA14">DATA14</a>,
+<a href="#FIFOX.DATA15">DATA15</a>
+</td>
+</tr>
+
+</table>
 </div>
 <h3>Registers</h3>
 <div class="scroll">
@@ -2704,6 +2852,28 @@ All registers
 </div>
 </div>
 </div>
+<div class="scroll arrays">
+<table>
+<caption>Arrays</caption>
+<tr><th>Template</th><th>Count</th><th>Step</th><th>Members</th></tr>
+<tr>
+<td><b>F</b><small>Register</small></td>
+<td>2</td><td class="mono">0x4 units</td>
+<td>
+<a href="#ALTX.F">F</a>[0…1]
+</td>
+</tr>
+
+<tr>
+<td><b>G</b><small>Register</small></td>
+<td>3</td><td class="mono">0x4 units</td>
+<td>
+<a href="#ALTX.G">G</a>[0…2]
+</td>
+</tr>
+
+</table>
+</div>
 <h3>Registers</h3>
 <div class="scroll">
 <table class="register-list">
@@ -2940,7 +3110,7 @@ All registers
 
 </div>
 <footer>
-Generated by regforge 0.0.1 from <b>lint_demo.svd</b> (sha256 <span class="mono" title="1a9c0fc57b965203e25dffdc171259d60b9681985eed762b4665c2db7bd6ee61">1a9c0fc57b965203</span>).<br>
+Generated by regforge 0.0.1 from <b>lint_demo.svd</b> (sha256 <span class="mono" title="aba67abaffbc46950d5864b915150abc2f33462c1dc64f46dbb2ca218988b3fe">aba67abaffbc4695</span>).<br>
 Command: <span class="mono">regforge tests/fixtures/svd/lint_demo.svd -o tests/golden/html/lint_demo.html</span>
 </footer>
 

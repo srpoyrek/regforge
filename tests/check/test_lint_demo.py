@@ -71,13 +71,14 @@ def test_expand_warnings_are_locked(lint_demo_svd_path):
     assert any("GHOST%s: <dim> 0 declares nothing -- dropped" in m for m in messages)
     errors = [f.message for f in findings if f.severity is Severity.ERROR]
     assert sorted(errors) == [
+        "DMAX.CH[%s]: dimArrayIndex 'UNUSED' = 2 is outside 0..1",
         "SAME%s: <dimIncrement> 0 puts all 2 copies at one address",
         "TMRW%s: <dim> 2 without <dimIncrement> -- the copies' addresses are unknown; "
         "emitted as one instance, TMRW",
         "TMRZ%s: dimIndex labels repeat (0,0,1) -- two copies cannot share a name; "
         "falling back to 0..2",
     ]
-    assert len(findings) == 7
+    assert len(findings) == 8
 
 
 def test_cluster_derived_from_is_reported(lint_demo_svd_path):

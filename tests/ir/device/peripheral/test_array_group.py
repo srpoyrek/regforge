@@ -3,11 +3,13 @@
 from regforge.ir import ArrayGroup, Dim, DimOrigin, Register, array_groups, compact
 
 
-def _copies(template, count, step, base):
+def _copies(template, count, step, base, declaration=0):
     dim = Dim(count, step)
     stem = template.replace("%s", "")
     return [
-        Register(f"{stem}{i}", base + i * step, origin=DimOrigin(template, dim, i, str(i)))
+        Register(
+            f"{stem}{i}", base + i * step, origin=DimOrigin(template, dim, i, str(i), declaration)
+        )
         for i in range(count)
     ]
 
@@ -47,3 +49,21 @@ def test_compact_puts_one_group_where_the_first_copy_was():
 def test_compact_leaves_a_list_with_no_arrays_unchanged():
     elements = [Register("A", 0x0), Register("B", 0x4)]
     assert compact(elements) == elements
+
+
+def test_interleaved_alternate_groups_keep_two_declarations_with_the_same_template():
+    a, b = _copies("R%s", 2, 4, 0)
+    c, d = _copies("R%s", 2, 4, 0, declaration=1)
+    for view in (c, d):
+        view.alternate_group = "Cal"
+        view.name += "_Cal"
+    members = [a, c, b, d]
+    groups = array_groups(members)
+    assert [g.names for g in groups] == [("R0", "R1"), ("R0_Cal", "R1_Cal")]
+    assert compact(members) == groups
+    assert members == [a, c, b, d]
+
+
+def test_a_kept_array_does_not_get_an_expanded_group():
+    kept = Register("BUF", 0, dim=Dim(4, 4, array=True))
+    assert compact([kept]) == [kept] and array_groups([kept]) == []

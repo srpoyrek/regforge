@@ -11,6 +11,7 @@ from regforge.writers.html.device.cpu import CpuHtml
 from regforge.writers.html.device.device_facts import DeviceFacts
 from regforge.writers.html.device.facts import FactsHtml
 from regforge.writers.html.device.license_notice import LicenseHtml
+from regforge.writers.html.device.peripheral.array_group import ArrayGroupHtml
 from regforge.writers.html.device.peripheral.peripheral import PeripheralHtml
 from regforge.writers.html.device.provenance import ProvenanceHtml
 from regforge.writers.html.wording import anchor, hex_
@@ -26,6 +27,7 @@ class DeviceHtml(ElementHtml):
 
     def __init__(self, context: RenderContext) -> None:
         super().__init__(context)
+        self._arrays = ArrayGroupHtml(context)
         self._cpu = CpuHtml(context)
         self._facts = FactsHtml(context)
         self._license = LicenseHtml(context)
@@ -53,6 +55,7 @@ class DeviceHtml(ElementHtml):
                 (anchor(p.name), p.name, hex_(p.base_address, device_facts.address_digits))
                 for p in device.peripherals
             ],
+            arrays=self._arrays.rows(device.peripherals),
             rows=[self._peripheral.row(p, device_facts) for p in device.peripherals],
             sections=[self._peripheral.render(p, device_facts) for p in device.peripherals],
             provenance=self._provenance.render(provenance),

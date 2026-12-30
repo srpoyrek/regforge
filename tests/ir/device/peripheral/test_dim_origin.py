@@ -1,5 +1,7 @@
 """DimOrigin: where an unrolled copy came from."""
 
+import pytest
+
 from regforge.ir import Dim, DimOrigin
 
 
@@ -22,3 +24,8 @@ def test_first_and_last_copy():
     assert not DimOrigin("D%s", dim, 1, "1").is_first
     assert DimOrigin("D%s", dim, 2, "2").is_last
     assert not DimOrigin("D%s", dim, 1, "1").is_last
+
+
+def test_offset_rejects_an_index_past_the_declaration():
+    with pytest.raises(IndexError, match="outside"):
+        _ = DimOrigin("R%s", Dim(2, 4), 2, "2").offset

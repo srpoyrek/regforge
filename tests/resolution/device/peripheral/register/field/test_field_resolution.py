@@ -580,3 +580,28 @@ def test_a_copied_field_checks_the_constraint_against_its_own_width():
     (finding,) = FieldResolution.check_all([_res(field)])
     assert finding.severity is Severity.ERROR
     assert finding.message == "P.R.MODE0: writeConstraint range 0..4 does not fit in 2 bits"
+
+
+def test_width_errors_keep_reused_template_names_separate():
+    from regforge.ir import Device, Peripheral, Register
+    from regforge.resolve import expand_dim
+
+    fields = [Field("F%s", 8, 1, dim=Dim(2, 1)), Field("F%s", 12, 1, dim=Dim(2, 1, ["4", "5"]))]
+    register = Register("R", 0, size=8, fields=fields)
+    device = Device("D", peripherals=[Peripheral("P", 0, registers=[register])])
+    assert not expand_dim(device)
+    findings = FieldResolution.check_all([_res(field) for field in register.fields])
+    assert len(findings) == 2
+    assert "F0..F1 (2 of its 2 copies" in findings[0].message
+    assert "F4..F5 (2 of its 2 copies" in findings[1].message
+
+
+def test_two_declarations_with_the_same_template_can_overlap():
+    from regforge.ir import DimOrigin
+
+    first = DimOrigin("F%s", Dim(2, 2), 0, "0")
+    next_ = DimOrigin("F%s", Dim(2, 2, ["2", "3"]), 0, "2", 1)
+    left = Field("F0", 0, 2, expanded_from="F%s", origin=first)
+    right = Field("F2", 1, 2, expanded_from="F%s", origin=next_)
+    (finding,) = _res(left).compare(_res(right))
+    assert "F0" in finding.message and "F2" in finding.message

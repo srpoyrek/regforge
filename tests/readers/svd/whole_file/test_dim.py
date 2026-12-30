@@ -168,14 +168,14 @@ def test_dim_name_and_array_index_are_captured(tmp_path):
         tmp_path,
         _register(
             "<dim>2</dim><dimIncrement>4</dimIncrement><name>BUF[%s]</name>"
-            "<dimName>Buffer</dimName><dimArrayIndex>"
+            "<dimName>Buffer</dimName><dimArrayIndex><headerEnumName>BufferId</headerEnumName>"
             "<enumeratedValue><name>RX</name><description>receive</description><value>0</value></enumeratedValue>"
             "<enumeratedValue><name>TX</name><value>1</value></enumeratedValue>"
             "</dimArrayIndex><addressOffset>0x0</addressOffset>"
         ),
     )
     dim = device.peripherals[0].registers[0].dim
-    assert dim.name == "Buffer"
+    assert dim.name == "Buffer" and dim.header_enum_name == "BufferId"
     assert [(v.name, v.value, v.description) for v in dim.array_index] == [
         ("RX", 0, "receive"),
         ("TX", 1, None),
@@ -240,3 +240,27 @@ def test_register_and_field_get_the_same_checks(tmp_path):
                 "<bitOffset>0</bitOffset><bitWidth>1</bitWidth></field></fields>"
             ),
         )
+
+
+def test_array_groups_and_origins_are_created_from_the_extracted_declarations(tmp_path):
+    from regforge.ir import array_groups, compact
+    from regforge.resolve import expand_dim, resolve_alternates
+
+    plain = (
+        "<dim>2</dim><dimIncrement>4</dimIncrement><dimIndex>A,B</dimIndex>"
+        "<name>R%s</name><displayName>Channel %s</displayName>"
+    )
+    views = "".join(
+        f"<register>{plain}{group}<addressOffset>0</addressOffset></register>"
+        for group in ("", "<alternateGroup>Cal</alternateGroup>")
+    )
+    device = _read(tmp_path, _peripheral(f"<name>P</name><registers>{views}</registers>"))
+    p = device.peripherals[0]
+    assert len(p.registers) == 2 and array_groups(p.registers) == []
+    assert p.registers[0].origin is None
+    assert not expand_dim(device) and not resolve_alternates(device)
+    assert [s.names for s in p.alternate_sets] == [("RA", "RA_Cal"), ("RB", "RB_Cal")]
+    first, second = compact(p.registers)
+    assert first.names == ("RA", "RB") and second.names == ("RA_Cal", "RB_Cal")
+    assert second.copies[1].origin.label == "B"
+    assert second.copies[1].display_name == "Channel B"

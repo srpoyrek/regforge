@@ -191,3 +191,22 @@ def test_a_copy_running_into_another_peripheral_names_the_copy():
     )
     (finding,) = check_peripheral_overlap(device)
     assert "SER3 and SPIX" in finding.message and "SER3 was expanded from SER%s" in finding.message
+
+
+def test_address_warnings_keep_reused_template_names_separate():
+    from regforge.resolve import expand_dim
+
+    p = Peripheral(
+        "P",
+        0,
+        address_blocks=[AddressBlock(0, 4, "registers")],
+        registers=[
+            Register("R%s", 4, size=32, dim=Dim(2, 4)),
+            Register("R%s", 16, size=32, dim=Dim(2, 4, ["4", "5"])),
+        ],
+    )
+    device = _device(p)
+    assert not expand_dim(device)
+    findings = check_address_blocks(device)
+    assert any("R0..R1 (2 of its 2 copies" in f.message for f in findings)
+    assert any("R4..R5 (2 of its 2 copies" in f.message for f in findings)

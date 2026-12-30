@@ -77,3 +77,26 @@ def test_a_template_that_cannot_expand_has_no_origin():
     lone = device.peripherals[0].registers[0]
     assert lone.expanded_from == "R%s"
     assert lone.origin is None
+
+
+def test_two_slices_of_one_template_name_stay_separate_after_inheritance():
+    from regforge.resolution import collect
+    from regforge.resolve import resolve_derived
+
+    p = Peripheral(
+        "USB",
+        0,
+        registers=[
+            Register("PIPE%sCTR", 0, dim=Dim(2, 4, ["1", "2"]), size=32),
+            Register("PIPE%sCTR", 0x20, dim=Dim(2, 8, ["6", "7"]), size=32),
+        ],
+    )
+    device = Device("Chip", peripherals=[p, Peripheral("USB1", 0x100, derived_from="USB")])
+    assert not expand_dim(device)
+    assert not resolve_derived(device)
+    assert not collect(device)
+    for peripheral in device.peripherals:
+        groups = compact(peripheral.registers)
+        assert [g.names for g in groups] == [("PIPE1CTR", "PIPE2CTR"), ("PIPE6CTR", "PIPE7CTR")]
+        assert [g.dim.stride for g in groups] == [4, 8]
+        assert [r.origin.declaration for r in peripheral.registers] == [0, 0, 1, 1]

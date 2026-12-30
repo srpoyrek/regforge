@@ -85,3 +85,43 @@ def test_dim_index_notes_are_reported_with_the_elements_name():
         _el("<r><dim>4</dim><dimIncrement>4</dimIncrement><dimIndex>3-0</dimIndex></r>"), "CH%s"
     )
     assert context.warnings[0].startswith("CH%s: dimIndex range")
+
+
+def test_array_index_enum_and_type_have_distinct_names():
+    ctx = ParseContext()
+    dim = DimParser(ctx).parse(
+        _el(
+            "<r><dim>2</dim><dimIncrement>4</dimIncrement><dimName>Channel</dimName>"
+            "<dimArrayIndex><headerEnumName>ChannelIndex</headerEnumName>"
+            "<enumeratedValue><name>RX</name><value>0</value></enumeratedValue>"
+            "<enumeratedValue><name>OTHER</name><isDefault>true</isDefault></enumeratedValue>"
+            "<enumeratedValue><name>EMPTY</name></enumeratedValue></dimArrayIndex></r>"
+        ),
+        "CH[%s]",
+    )
+    assert (dim.name, dim.header_enum_name) == ("Channel", "ChannelIndex")
+    assert [(e.name, e.value) for e in dim.array_index] == [("RX", 0)]
+    assert len(ctx.warnings) == 2 and all("without a number" in w for w in ctx.warnings)
+
+
+def test_negative_increment_is_refused_before_it_can_move_the_address_backwards():
+    with pytest.raises(ValueError, match="dimIncrement.*negative"):
+        DimParser(ParseContext()).parse(
+            _el("<r><dim>2</dim><dimIncrement>-1</dimIncrement></r>"), "R%s"
+        )
+
+
+@pytest.mark.parametrize("tag", ["dimIndex", "dimName", "dimArrayIndex"])
+def test_orphan_dimension_metadata_is_reported(tag):
+    ctx = ParseContext()
+    assert DimParser(ctx).parse(_el(f"<r><{tag}>X</{tag}></r>"), "R") is None
+    assert ctx.warnings == [f"R: <{tag}> without <dim> -- ignored"]
+
+
+def test_a_derived_peripheral_can_supply_only_its_index_enumeration():
+    dim = DimParser(ParseContext()).parse(
+        _el("<p><dimArrayIndex><headerEnumName>Mode</headerEnumName></dimArrayIndex></p>"),
+        "P",
+        derived=True,
+    )
+    assert dim.count is None and dim.header_enum_name == "Mode"
