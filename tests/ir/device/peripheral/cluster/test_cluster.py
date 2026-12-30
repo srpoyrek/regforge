@@ -1,6 +1,20 @@
 """Cluster: a named group of registers inside a peripheral, and the walk over nested ones."""
 
-from regforge.ir import Cluster, walk_clusters
+from regforge.ir import Cluster, Register, walk_clusters
+
+
+def test_affixing_wraps_its_register_names_and_recurses():
+    inner = Cluster("SUB", 0x0, registers=[Register("R", 0x0)])
+    cluster = Cluster("CH", 0x0, registers=[Register("CTRL", 0x0)], clusters=[inner])
+    cluster.affix_register_names("A_", "_B")
+    assert [r.name for r in cluster.registers] == ["A_CTRL_B"]
+    assert [r.name for r in inner.registers] == ["A_R_B"]
+
+
+def test_affixing_leaves_the_cluster_names_alone():
+    cluster = Cluster("CH", 0x0, clusters=[Cluster("SUB", 0x0)])
+    cluster.affix_register_names("A_", "")
+    assert (cluster.name, cluster.clusters[0].name) == ("CH", "SUB")
 
 
 def test_a_cluster_starts_empty():

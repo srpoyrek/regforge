@@ -35,3 +35,31 @@ def test_a_peripheral_reads_its_children_from_the_right_places():
     assert [i.value for i in peripheral.interrupts] == [21]
     assert [r.name for r in peripheral.registers] == ["DR"]
     assert [c.name for c in peripheral.clusters] == ["CH"]
+
+
+def test_it_reads_the_affixes_its_register_names_take():
+    peripheral = PeripheralParser(ParseContext()).parse(
+        _el(
+            "<peripheral><name>UART0</name><baseAddress>0x0</baseAddress>"
+            "<prependToName>UART_</prependToName><appendToName>_REG</appendToName>"
+            "</peripheral>"
+        )
+    )
+    assert (peripheral.prepend_to_name, peripheral.append_to_name) == ("UART_", "_REG")
+
+
+def test_a_peripheral_that_states_no_affix_has_none():
+    peripheral = PeripheralParser(ParseContext()).parse(
+        _el("<peripheral><name>P</name><baseAddress>0x0</baseAddress></peripheral>")
+    )
+    assert peripheral.prepend_to_name is None and peripheral.append_to_name is None
+
+
+def test_a_blank_affix_is_no_affix():
+    peripheral = PeripheralParser(ParseContext()).parse(
+        _el(
+            "<peripheral><name>P</name><baseAddress>0x0</baseAddress>"
+            "<prependToName>  </prependToName><appendToName></appendToName></peripheral>"
+        )
+    )
+    assert peripheral.prepend_to_name is None and peripheral.append_to_name is None

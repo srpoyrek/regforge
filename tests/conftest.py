@@ -11,7 +11,13 @@ import pytest
 
 from regforge.ir import Device
 from regforge.readers.svd import SvdReader
-from regforge.resolve import expand_dim, resolve_alternates, resolve_defaults, resolve_derived
+from regforge.resolve import (
+    apply_name_affixes,
+    expand_dim,
+    resolve_alternates,
+    resolve_defaults,
+    resolve_derived,
+)
 
 TESTS_DIR = Path(__file__).parent
 MINIMAL_SVD = TESTS_DIR / "fixtures" / "svd" / "minimal.svd"
@@ -39,6 +45,7 @@ def demo_device() -> Device:
     expand_dim(device)
     resolve_derived(device)
     resolve_alternates(device)
+    apply_name_affixes(device)
     resolve_defaults(device)
     return device
 
@@ -62,5 +69,6 @@ def lint_demo_device() -> Device:
     expand_dim(device)
     resolve_derived(device)
     resolve_alternates(device)
+    apply_name_affixes(device)
     resolve_defaults(device)
     return device

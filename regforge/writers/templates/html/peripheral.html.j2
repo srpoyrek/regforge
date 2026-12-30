@@ -5,6 +5,9 @@
 {% if group %}
 <span>Group <b>{{ group }}</b></span>
 {% endif %}
+{% if affix_note %}
+<span>{{ affix_note }}</span>
+{% endif %}
 {% if derived_from %}
 <span>Same layout as <a href="#{{ derived_anchor }}">{{ derived_from }}</a></span>
 {% endif %}

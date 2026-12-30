@@ -387,6 +387,8 @@ Licensed under the Apache License, Version 2.0.
         <size>0x10</size>
         <usage>registers</usage>
       </addressBlock>
+      <!-- prependToName: CR is emitted WDT_CR, and WDT1 inherits the affix through derivedFrom. -->
+      <prependToName>WDT_</prependToName>
       <registers>
         <register><name>CR</name><description>Control register</description><addressOffset>0x00</addressOffset></register>
       </registers>

@@ -31,6 +31,30 @@ def test_it_shows_the_peripherals_facts():
     assert "Group <b>UART</b>" in html
 
 
+def test_it_says_what_the_register_names_start_with():
+    uart = Peripheral("U", 0x0, prepend_to_name="UART_", registers=[Register("UART_DR", 0x0)])
+    assert "Register names start with UART_" in _renderer().render(uart, FACTS)
+
+
+def test_it_says_what_the_register_names_end_with():
+    p = Peripheral("P", 0x0, append_to_name="_REG", registers=[Register("CR_REG", 0x0)])
+    assert "Register names end with _REG" in _renderer().render(p, FACTS)
+
+
+def test_it_says_both_affixes_when_a_peripheral_carries_both():
+    p = Peripheral("P", 0x0, prepend_to_name="A_", append_to_name="_B")
+    assert "Register names carry A_…_B" in _renderer().render(p, FACTS)
+
+
+def test_it_says_nothing_about_affixes_when_there_are_none():
+    html = _renderer().render(_uart(), FACTS)
+    assert "Register names" not in html
+
+
+def test_the_affix_note_is_none_without_an_affix():
+    assert _renderer().affix_note(Peripheral("P", 0x0)) is None
+
+
 def test_it_links_to_the_peripheral_it_is_derived_from():
     assert 'href="#UART0"' in _renderer().render(_uart(), FACTS)
 

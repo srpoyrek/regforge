@@ -349,11 +349,12 @@ def test_fixture_split_family_notes_appear_on_both_types(demo_device):
     output = CWriter().render(demo_device)
     # WDT0 keeps the name and records the split; WDT1 says what it parted from.
     assert (
-        "/* family WDT0: split 2 ways by layout (WDT0 | WDT1); first differs at RELOAD */" in output
+        "/* family WDT0: split 2 ways by layout (WDT0 | WDT1); first differs at WDT_RELOAD */"
+        in output
     )
     assert (
         "/* family WDT0: split 2 ways by layout (WDT0 | WDT1); WDT1 first differs from WDT0 "
-        "at RELOAD */" in output
+        "at WDT_RELOAD */" in output
     )
 
 

@@ -39,6 +39,8 @@ class PeripheralParser(ElementParser):
             derived_from=element.get("derivedFrom"),  # XML attribute, not a child
             group_name=child_text(element, "groupName"),
             header_struct_name=child_text(element, "headerStructName"),
+            prepend_to_name=child_text(element, "prependToName") or None,
+            append_to_name=child_text(element, "appendToName") or None,
             default_size=child_int(element, "size"),
             default_access=self._access.parse(element),
             default_reset_value=child_int(element, "resetValue"),

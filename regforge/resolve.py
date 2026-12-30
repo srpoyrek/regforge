@@ -1,11 +1,11 @@
 """Resolution passes: expand ``dim`` templates, apply ``derivedFrom``, fill defaults.
 
-Three passes turn the parsed IR into the flat, fully-valued device that every
+These passes turn the parsed IR into the flat, fully-valued device that every
 downstream consumer -- each emitter, the docs generator, the linter -- reads,
 so none of them re-derives a chain differently. They run in this order::
 
-    parse -> expand_dim -> resolve_derived -> resolve_alternates -> resolve_defaults
-          -> checks -> emit
+    parse -> expand_dim -> resolve_derived -> resolve_alternates
+          -> apply_name_affixes -> resolve_defaults -> checks -> emit
 
 ``expand_dim`` goes first so a ``derivedFrom`` can name a copy (``UART1`` out
 of ``UART%s``), and so a derived peripheral that is itself a template is split
@@ -13,8 +13,8 @@ into shells before the base's registers are copied into each. ``resolve_derived`
 precedes ``resolve_defaults`` so the copied registers resolve under the derived
 peripheral's own chain (its ``<size>``/``<access>``, then the base's, then the
 device's) instead of being frozen at the base's values. ``resolve_alternates``
-runs once every register exists under its final name, so an
-``alternateRegister`` can point at an expanded copy or an inherited register.
+matches expanded and inherited registers by their declared names before
+``apply_name_affixes`` adds each peripheral's prefix and suffix.
 
 ``size``, ``access``, ``resetValue``, and ``resetMask`` may be declared at the
 device, peripheral, cluster, register, or (for ``access``) field level, each
@@ -515,7 +515,8 @@ def expand_dim(device: Device) -> list[Finding]:
 def resolve_derived(device: Device) -> list[str]:
     """Copy each derived peripheral's base into it, before defaults resolution.
 
-    A peripheral with ``derived_from`` inherits the registers, clusters and
+    A derived peripheral inherits missing name affixes even with its own layout.
+    Without a layout of its own, it also inherits the registers, clusters and
     address blocks of the peripheral it names, at its own base address, plus
     the base's ``headerStructName`` and peripheral-level defaults wherever it
     declares none of its own -- so its copies resolve exactly as the base's
@@ -532,10 +533,13 @@ def resolve_derived(device: Device) -> list[str]:
     warnings: list[str] = []
     by_name = {peripheral.name: peripheral for peripheral in device.peripherals}
     resolving: set[str] = set()
+    done: set[int] = set()
 
     def ensure(peripheral: Peripheral) -> None:
-        if peripheral.derived_from is None or peripheral.registers or peripheral.clusters:
+        if peripheral.derived_from is None or id(peripheral) in done:
             return
+        has_layout = bool(peripheral.alternate_sets or peripheral.clusters)
+        unchanged = "left as written" if has_layout else "left empty"
         base = by_name.get(peripheral.derived_from)
         if base is None and _COPY in peripheral.derived_from:
             # The template is gone once expanded; a file naming it means its
@@ -553,15 +557,22 @@ def resolve_derived(device: Device) -> list[str]:
         if base is None:
             warnings.append(
                 f"{peripheral.name}: derivedFrom '{peripheral.derived_from}' -- "
-                "no such peripheral; left empty"
+                f"no such peripheral; {unchanged}"
             )
             return
         if peripheral.name in resolving:
-            warnings.append(f"{peripheral.name}: derivedFrom cycle -- left empty")
+            warnings.append(f"{peripheral.name}: derivedFrom cycle -- {unchanged}")
             return
         resolving.add(peripheral.name)
         ensure(base)  # resolve the base first, so chains inherit a full set
         resolving.discard(peripheral.name)
+        done.add(id(peripheral))
+        if peripheral.prepend_to_name is None:
+            peripheral.prepend_to_name = base.prepend_to_name
+        if peripheral.append_to_name is None:
+            peripheral.append_to_name = base.append_to_name
+        if has_layout:
+            return
         # Registers and clusters are inherited; interrupts are NOT. An interrupt
         # is per-instance (each peripheral has its own vector), so a derived
         # peripheral uses only its own <interrupt>. Inheriting the base's
@@ -1032,6 +1043,15 @@ def resolve_alternates(device: Device) -> list[Finding]:
         for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
             cluster.alternate_sets = _link_alternates(path, cluster.alternate_sets, findings)
     return findings
+
+
+# --- register-name affixes ---
+
+
+def apply_name_affixes(device: Device) -> None:
+    """Ask every peripheral to put its name affixes on the registers below it."""
+    for peripheral in device.peripherals:
+        peripheral.affix_register_names()
 
 
 # --- defaults resolution ---

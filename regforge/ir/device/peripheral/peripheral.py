@@ -42,6 +42,8 @@ class Peripheral:
             name (``DW0``, ``CSD0``) would make a poor type name. It names the
             type only: grouping still follows ``derivedFrom``/``groupName``,
             since a shared name is not a claim about layout.
+        prepend_to_name: SVD ``prependToName`` -- goes in front of every register name.
+        append_to_name: SVD ``appendToName`` -- goes after every register name.
         default_size: Peripheral-level default register width in bits.
         default_access: Peripheral-level default access policy.
         default_reset_value: Peripheral-level default reset value.
@@ -73,6 +75,8 @@ class Peripheral:
     derived_from: str | None = None
     group_name: str | None = None
     header_struct_name: str | None = None
+    prepend_to_name: str | None = None
+    append_to_name: str | None = None
     default_size: int | None = None
     default_access: Access | None = None
     default_reset_value: int | None = None
@@ -86,3 +90,13 @@ class Peripheral:
     expanded_from: str | None = None
     default_protection: Protection | None = None
     origin: DimOrigin | None = None
+
+    def affix_register_names(self) -> None:
+        """Put ``prepend_to_name`` and ``append_to_name`` on every register name below."""
+        before, after = self.prepend_to_name or "", self.append_to_name or ""
+        if not before and not after:
+            return
+        for register in self.registers:
+            register.name = f"{before}{register.name}{after}"
+        for cluster in self.clusters:
+            cluster.affix_register_names(before, after)

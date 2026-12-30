@@ -46,6 +46,7 @@ another architecture leaves them absent rather than guessing.
 | `derivedFrom` | the base it copies from | an **XML attribute**, not a child element; may name a `<dim>` copy, or the template itself (then its first copy) |
 | `<groupName>` | family label | see [families.md](../device/peripheral/families.md) |
 | `<headerStructName>` | requested struct name | see [naming.md](../device/peripheral/naming.md) |
+| `<prependToName>`, `<appendToName>` | put around every register name of the peripheral | clusters walked; inherited through `derivedFrom`; applied after the names a file can refer to are matched, so `derivedFrom` and `alternateRegister` still name the register as declared |
 | `<size>`, `<access>`, `<resetValue>`, `<resetMask>` | peripheral-level defaults | see [defaults.md](../device/defaults.md) |
 | `<addressBlock>` | declared footprint, repeatable | see [address-blocks.md](../device/peripheral/address-blocks.md) |
 | `<interrupt>` | a vector, repeatable | see [interrupts.md](../device/peripheral/interrupts.md) |
@@ -216,7 +217,6 @@ These are in the SVD schema but do not affect output today:
 |---|---|
 | `alternateCluster` | not parsed |
 | `alternatePeripheral` | not parsed; see [address-blocks.md](../device/peripheral/address-blocks.md) |
-| `<prependToName>`, `<appendToName>` | not applied |
 | `<headerSystemFilename>` | not applied |
 | `<sauRegionsConfig>` (the CPU's SAU regions, with `protectionWhenDisabled`) | not parsed; none of the 2,459 SVD files in three public collections uses it |
 

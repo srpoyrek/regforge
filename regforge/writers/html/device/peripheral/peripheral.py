@@ -25,6 +25,17 @@ class PeripheralHtml(ElementHtml):
         self._interrupt = InterruptHtml(context)
         self._register = RegisterHtml(context)
 
+    def affix_note(self, peripheral: Peripheral) -> str | None:
+        """What the peripheral puts around its register names, or ``None`` when nothing."""
+        before, after = peripheral.prepend_to_name, peripheral.append_to_name
+        if before and after:
+            return f"Register names carry {before}…{after}"
+        if before:
+            return f"Register names start with {before}"
+        if after:
+            return f"Register names end with {after}"
+        return None
+
     def render(self, peripheral: Peripheral, facts: DeviceFacts) -> Markup:
         """The peripheral's section: facts, blocks, interrupts, register table and registers."""
         placed = placed_registers(peripheral)
@@ -34,6 +45,7 @@ class PeripheralHtml(ElementHtml):
             name=peripheral.name,
             base=hex_(peripheral.base_address, facts.address_digits),
             group=peripheral.group_name,
+            affix_note=self.affix_note(peripheral),
             derived_from=peripheral.derived_from,
             derived_anchor=anchor(peripheral.derived_from or ""),
             array_note=self._dim.note(peripheral, "units"),

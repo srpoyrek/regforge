@@ -71,6 +71,13 @@ class Cluster:
     default_protection: Protection | None = None
     origin: DimOrigin | None = None
 
+    def affix_register_names(self, before: str, after: str) -> None:
+        """Wrap every register name here and in the clusters inside, leaving cluster names be."""
+        for register in self.registers:
+            register.name = f"{before}{register.name}{after}"
+        for cluster in self.clusters:
+            cluster.affix_register_names(before, after)
+
 
 def walk_clusters(clusters: list[Cluster], where: str) -> Iterator[tuple[str, Cluster]]:
     """Every cluster under ``clusters``, depth first, with its dotted path.
