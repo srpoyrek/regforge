@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -82,3 +83,21 @@ def test_every_path_a_page_names_exists(page):
 def test_every_page_is_in_the_navigation(page):
     navigation = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     assert _ids(page) in navigation, f"{_ids(page)} is not in mkdocs.yml"
+
+
+def test_topics_have_one_home_in_the_navigation():
+    nav = yaml.safe_load((ROOT / "mkdocs.yml").read_text(encoding="utf-8"))["nav"]
+    sections = {title: entries for section in nav for title, entries in section.items()}
+
+    def pages(entries):
+        if isinstance(entries, str):
+            yield entries
+        else:
+            for entry in entries:
+                yield from pages(next(iter(entry.values())))
+
+    assert sorted(pages(nav)) == sorted(_ids(page) for page in _pages())
+    assert "rules/device/peripheral/naming.md" in pages(sections["Naming rules"])
+    assert "rules/device/peripheral/output-names.md" in pages(sections["Naming rules"])
+    assert "rules/device/peripheral/cluster/clusters.md" in pages(sections["Subsystems"])
+    assert "rules/device/peripheral/arrays.md" in pages(sections["Concepts"])

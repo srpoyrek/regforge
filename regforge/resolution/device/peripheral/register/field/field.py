@@ -15,6 +15,7 @@ from collections.abc import Sequence
 
 from regforge.finding import Finding, Severity
 from regforge.ir import Access, EnumUsage, Field
+from regforge.naming import FieldNaming, Identifier
 from regforge.resolution.base import Resolution
 from regforge.resolution.collision import CollisionResolution
 from regforge.resolution.device.access import AccessResolution
@@ -27,12 +28,6 @@ from regforge.resolution.device.peripheral.register.read_action import ReadActio
 from regforge.resolution.device.peripheral.register.write_constraint import (
     WriteConstraintResolution,
 )
-from regforge.resolution.placeholder import is_placeholder_name
-
-
-def _label(field: Field) -> str:
-    """The field's name, with its count when it is an array: ``OD[4]``."""
-    return f"{field.name}[{field.dim.length}]" if field.dim is not None else field.name
 
 
 class FieldResolution(CollisionResolution):
@@ -67,7 +62,7 @@ class FieldResolution(CollisionResolution):
     def __init__(
         self, field: Field, width: int, where: str, register_access: Access | None = None
     ) -> None:
-        super().__init__(_label(field), where)
+        super().__init__(FieldNaming.label(field), where)
         self.field = field
         self.width = width
         self.register_access = register_access
@@ -202,7 +197,7 @@ class FieldResolution(CollisionResolution):
 
     def is_placeholder(self) -> bool:
         """Whether the field's name only marks unused bits, as ``Reserved`` does."""
-        return is_placeholder_name(self.field.name)
+        return Identifier.is_placeholder(self.field.name)
 
     def _extent(self) -> str:
         """Where the field sits, as a message says it: ``bit 5`` or ``bits 0..3``.

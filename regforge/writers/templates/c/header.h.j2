@@ -1,6 +1,5 @@
-{% set guard = "REGFORGE_" ~ device.name|upper ~ "_H" -%}
-{% set dev = device.name|upper -%}
-{% set ns = prefix if prefix else device.name ~ "_" -%}
+{% set guard = names.guard -%}
+{% set dev = names.device_macro -%}
 {% macro area(title) -%}
 /* {{ "=" * 74 }} */
 /* {{ title }} */
@@ -124,7 +123,7 @@ REGFORGE_STATIC_ASSERT(CHAR_BIT == {{ dev }}_ADDRESS_UNIT_BITS, {{ dev }}_ADDRES
 {% endif %}
 {% endif %}
 {% if interrupts %}
-{% set ipad = (interrupts|map(attribute='name')|map('length')|max) + prefix|length + 5 %}
+{% set ipad = (interrupts|map(attribute='name')|map('length')|max) + names.prefix|length + 5 %}
 
 {{ area("Interrupts") }}
 /* Device interrupt vector numbers (CMSIS IRQn_Type equivalent). Peripherals
@@ -132,9 +131,9 @@ REGFORGE_STATIC_ASSERT(CHAR_BIT == {{ dev }}_ADDRESS_UNIT_BITS, {{ dev }}_ADDRES
  * enum, so a raw int can't stand in for a vector number. */
 typedef enum {
 {% for irq in interrupts %}
-    {{ "%-*s"|format(ipad, prefix ~ irq.name ~ "_IRQn") }} = {{ irq.value }}{% if not loop.last %},{% elif irq.description %} {% endif %}{% if irq.description %}  /* {{ irq.description }} */{% endif +%}
+    {{ "%-*s"|format(ipad, names.irq(irq.name, vector=true)) }} = {{ irq.value }}{% if not loop.last %},{% elif irq.description %} {% endif %}{% if irq.description %}  /* {{ irq.description }} */{% endif +%}
 {% endfor %}
-} {{ prefix|lower }}irqn_e;
+} {{ names.irq_type }};
 {% endif %}
 {% set has_prio = device.cpu is not none and device.cpu.nvic_prio_bits is not none %}
 {% set has_nvic = is_cortex_m and interrupts %}
@@ -153,7 +152,7 @@ typedef enum {
  * registers are MSB-aligned, so the value is shifted into the top
  * {{ device.cpu.nvic_prio_bits }} bit(s); priorities >= the level count truncate in hardware.
  * The range check is an assert: with NDEBUG the helper is the shift alone. */
-REGFORGE_INLINE uint8_t {{ ns|lower }}irq_prio(uint8_t priority)
+REGFORGE_INLINE uint8_t {{ names.helper_prefix }}irq_prio(uint8_t priority)
 {
     assert(priority < {{ dev }}_IRQ_PRIO_LEVELS);
     return (uint8_t)(priority << ({{ dev }}_NVIC_PRIO_FIELD_BITS - {{ dev }}_NVIC_PRIO_BITS));
@@ -170,7 +169,7 @@ REGFORGE_INLINE uint8_t {{ ns|lower }}irq_prio(uint8_t priority)
 
 /* Cortex-M NVIC (fixed-address interrupt controller; emitted only for Cortex-M
  * cores). The register banks live in the System Control Space at addresses ARM
- * fixes for every Cortex-M core and vendor. Each helper takes {{ prefix|lower }}irqn_e --
+ * fixes for every Cortex-M core and vendor. Each helper takes {{ names.irq_type }} --
  * a raw int won't pass -- and bounds-checks against {{ irq_bound }} in debug
  * builds; with NDEBUG each compiles to the bare register access.
  * The geometry is fixed by the architecture: ISER/ICER/ISPR/ICPR hold 32
@@ -184,64 +183,64 @@ REGFORGE_INLINE uint8_t {{ ns|lower }}irq_prio(uint8_t priority)
 {% set bw = nvic_banks|map(attribute='name')|map('length')|max %}
 {% set cw = nvic_banks|map(attribute='purpose')|map('length')|max %}
 {% for bank in nvic_banks %}
-#define {{ ns|upper }}NVIC_{{ "%-*s"|format(bw, bank.name) }} ((volatile uint32_t *)(uintptr_t)0x{{ "%08X"|format(bank.address) }}UL)  /* {{ "%-*s"|format(cw, bank.purpose) }} */
+#define {{ names.bank_prefix }}NVIC_{{ "%-*s"|format(bw, bank.name) }} ((volatile uint32_t *)(uintptr_t)0x{{ "%08X"|format(bank.address) }}UL)  /* {{ "%-*s"|format(cw, bank.purpose) }} */
 {% endfor %}
 
-REGFORGE_INLINE void {{ ns|lower }}nvic_enable({{ prefix|lower }}irqn_e irq)
+REGFORGE_INLINE void {{ names.helper_prefix }}nvic_enable({{ names.irq_type }} irq)
 {
     uint32_t bit = (uint32_t)irq & {{ dev }}_NVIC_IRQ_BIT_MASK;
     assert((uint32_t)irq < {{ irq_bound }});
-    {{ ns|upper }}NVIC_ISER[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] = 1UL << bit;
+    {{ names.bank_prefix }}NVIC_ISER[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] = 1UL << bit;
 }
 
-REGFORGE_INLINE void {{ ns|lower }}nvic_disable({{ prefix|lower }}irqn_e irq)
+REGFORGE_INLINE void {{ names.helper_prefix }}nvic_disable({{ names.irq_type }} irq)
 {
     uint32_t bit = (uint32_t)irq & {{ dev }}_NVIC_IRQ_BIT_MASK;
     assert((uint32_t)irq < {{ irq_bound }});
-    {{ ns|upper }}NVIC_ICER[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] = 1UL << bit;
+    {{ names.bank_prefix }}NVIC_ICER[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] = 1UL << bit;
 }
 
-REGFORGE_INLINE uint32_t {{ ns|lower }}nvic_get_enabled({{ prefix|lower }}irqn_e irq)
+REGFORGE_INLINE uint32_t {{ names.helper_prefix }}nvic_get_enabled({{ names.irq_type }} irq)
 {
     uint32_t bit = (uint32_t)irq & {{ dev }}_NVIC_IRQ_BIT_MASK;
     assert((uint32_t)irq < {{ irq_bound }});
-    return (uint32_t)(({{ ns|upper }}NVIC_ISER[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] >> bit) & 1UL);
+    return (uint32_t)(({{ names.bank_prefix }}NVIC_ISER[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] >> bit) & 1UL);
 }
 
-REGFORGE_INLINE void {{ ns|lower }}nvic_set_pending({{ prefix|lower }}irqn_e irq)
+REGFORGE_INLINE void {{ names.helper_prefix }}nvic_set_pending({{ names.irq_type }} irq)
 {
     uint32_t bit = (uint32_t)irq & {{ dev }}_NVIC_IRQ_BIT_MASK;
     assert((uint32_t)irq < {{ irq_bound }});
-    {{ ns|upper }}NVIC_ISPR[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] = 1UL << bit;
+    {{ names.bank_prefix }}NVIC_ISPR[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] = 1UL << bit;
 }
 
-REGFORGE_INLINE void {{ ns|lower }}nvic_clear_pending({{ prefix|lower }}irqn_e irq)
+REGFORGE_INLINE void {{ names.helper_prefix }}nvic_clear_pending({{ names.irq_type }} irq)
 {
     uint32_t bit = (uint32_t)irq & {{ dev }}_NVIC_IRQ_BIT_MASK;
     assert((uint32_t)irq < {{ irq_bound }});
-    {{ ns|upper }}NVIC_ICPR[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] = 1UL << bit;
+    {{ names.bank_prefix }}NVIC_ICPR[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] = 1UL << bit;
 }
 
-REGFORGE_INLINE uint32_t {{ ns|lower }}nvic_get_pending({{ prefix|lower }}irqn_e irq)
+REGFORGE_INLINE uint32_t {{ names.helper_prefix }}nvic_get_pending({{ names.irq_type }} irq)
 {
     uint32_t bit = (uint32_t)irq & {{ dev }}_NVIC_IRQ_BIT_MASK;
     assert((uint32_t)irq < {{ irq_bound }});
-    return (uint32_t)(({{ ns|upper }}NVIC_ISPR[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] >> bit) & 1UL);
+    return (uint32_t)(({{ names.bank_prefix }}NVIC_ISPR[(uint32_t)irq >> {{ dev }}_NVIC_IRQ_WORD_SHIFT] >> bit) & 1UL);
 }
 {% if device.cpu.nvic_prio_bits is not none %}
 
-REGFORGE_INLINE void {{ ns|lower }}nvic_set_priority({{ prefix|lower }}irqn_e irq, uint8_t priority)
+REGFORGE_INLINE void {{ names.helper_prefix }}nvic_set_priority({{ names.irq_type }} irq, uint8_t priority)
 {
-    volatile uint32_t *ipr = &{{ ns|upper }}NVIC_IPR[(uint32_t)irq >> {{ dev }}_NVIC_IPR_WORD_SHIFT];
+    volatile uint32_t *ipr = &{{ names.bank_prefix }}NVIC_IPR[(uint32_t)irq >> {{ dev }}_NVIC_IPR_WORD_SHIFT];
     uint32_t shift = ((uint32_t)irq & {{ dev }}_NVIC_IPR_SLOT_MASK) * {{ dev }}_NVIC_PRIO_FIELD_BITS;
     assert((uint32_t)irq < {{ irq_bound }});
     *ipr = (*ipr & ~({{ dev }}_NVIC_PRIO_FIELD_MASK << shift))
-         | ((uint32_t){{ ns|lower }}irq_prio(priority) << shift);
+         | ((uint32_t){{ names.helper_prefix }}irq_prio(priority) << shift);
 }
 
-REGFORGE_INLINE uint8_t {{ ns|lower }}nvic_get_priority({{ prefix|lower }}irqn_e irq)
+REGFORGE_INLINE uint8_t {{ names.helper_prefix }}nvic_get_priority({{ names.irq_type }} irq)
 {
-    const volatile uint32_t *ipr = &{{ ns|upper }}NVIC_IPR[(uint32_t)irq >> {{ dev }}_NVIC_IPR_WORD_SHIFT];
+    const volatile uint32_t *ipr = &{{ names.bank_prefix }}NVIC_IPR[(uint32_t)irq >> {{ dev }}_NVIC_IPR_WORD_SHIFT];
     uint32_t shift = ((uint32_t)irq & {{ dev }}_NVIC_IPR_SLOT_MASK) * {{ dev }}_NVIC_PRIO_FIELD_BITS;
     assert((uint32_t)irq < {{ irq_bound }});
     return (uint8_t)(((*ipr >> shift) & {{ dev }}_NVIC_PRIO_FIELD_MASK)
@@ -256,8 +255,8 @@ REGFORGE_INLINE uint8_t {{ ns|lower }}nvic_get_priority({{ prefix|lower }}irqn_e
 {% endif %}
 {% for family in families %}
 {% set src = family.type_source %}
-{% set spf = prefix ~ family.name|upper %}
-{% set tname = prefix|lower ~ family.name|lower ~ "_t" %}
+{% set spf = names.instance(family.name) %}
+{% set tname = names.typedef(family.name) %}
 {% set members = layout(src) %}
 {% set tw = members|map(attribute='type')|map('length')|max %}
 {% set fw = members|map(attribute='field')|map('length')|max %}
@@ -294,13 +293,13 @@ typedef struct {
 {% endfor %}
 } {{ ct.tname }};
 {% for m in ct.members if m.member %}
-REGFORGE_STATIC_ASSERT(offsetof({{ ct.tname }}, {{ m.member }}) == {% if m.index is not none %}{{ ct.spf }}_{{ m.stem|upper }}_OFFSET + {{ m.index }}U * {{ ct.spf }}_{{ m.stem|upper }}_STRIDE{% else %}{{ ct.spf }}_{{ m.member|upper }}_OFFSET{% endif %}, {{ ct.spf }}_{{ m.member|upper }}_OFFSET_CHECK, "{{ ct.label }}.{{ m.member }} offset");
+REGFORGE_STATIC_ASSERT(offsetof({{ ct.tname }}, {{ m.member }}) == {% if m.index is not none %}{{ names.macro(ct.spf, m.stem) }}_OFFSET + {{ m.index }}U * {{ names.macro(ct.spf, m.stem) }}_STRIDE{% else %}{{ names.macro(ct.spf, m.member) }}_OFFSET{% endif %}, {{ names.macro(ct.spf, m.member) }}_OFFSET_CHECK, "{{ ct.label }}.{{ m.member }} offset");
 {% endfor %}
 {% for m in ct.members if m.member and m.elements > 1 and not m.cluster %}
-REGFORGE_STATIC_ASSERT(sizeof((({{ ct.tname }} *)0)->{{ m.member }}[0]) == {{ ct.spf }}_{{ m.member|upper }}_STRIDE, {{ ct.spf }}_{{ m.member|upper }}_STRIDE_CHECK, "{{ ct.label }}.{{ m.member }} element size vs dimIncrement");
+REGFORGE_STATIC_ASSERT(sizeof((({{ ct.tname }} *)0)->{{ m.member }}[0]) == {{ names.macro(ct.spf, m.member) }}_STRIDE, {{ names.macro(ct.spf, m.member) }}_STRIDE_CHECK, "{{ ct.label }}.{{ m.member }} element size vs dimIncrement");
 {% endfor %}
 {% for m in ct.members if m.union and m.elements == 1 and m.index is none %}
-REGFORGE_STATIC_ASSERT(sizeof((({{ ct.tname }} *)0)->{{ m.member }}) == {{ ct.spf }}_{{ m.member|upper }}_SIZE, {{ ct.spf }}_{{ m.member|upper }}_SIZE_CHECK, "{{ ct.label }}.{{ m.member }} union size");
+REGFORGE_STATIC_ASSERT(sizeof((({{ ct.tname }} *)0)->{{ m.member }}) == {{ names.macro(ct.spf, m.member) }}_SIZE, {{ names.macro(ct.spf, m.member) }}_SIZE_CHECK, "{{ ct.label }}.{{ m.member }} union size");
 {% endfor %}
 {% if ct.count %}
 REGFORGE_STATIC_ASSERT(sizeof({{ ct.tname }}) == {{ ct.own }}_STRIDE, {{ ct.spf }}_STRIDE_CHECK, "{{ ct.label }} element size vs dimIncrement");
@@ -319,13 +318,13 @@ typedef struct {
 {% endfor %}
 } {{ tname }};
 {% for m in members if m.member %}
-REGFORGE_STATIC_ASSERT(offsetof({{ tname }}, {{ m.member }}) == {% if m.index is not none %}{{ spf }}_{{ m.stem|upper }}_OFFSET + {{ m.index }}U * {{ spf }}_{{ m.stem|upper }}_STRIDE{% else %}{{ spf }}_{{ m.member|upper }}_OFFSET{% endif %}, {{ spf }}_{{ m.member|upper }}_OFFSET_CHECK, "{{ family.name }}.{{ m.member }} offset");
+REGFORGE_STATIC_ASSERT(offsetof({{ tname }}, {{ m.member }}) == {% if m.index is not none %}{{ names.macro(spf, m.stem) }}_OFFSET + {{ m.index }}U * {{ names.macro(spf, m.stem) }}_STRIDE{% else %}{{ names.macro(spf, m.member) }}_OFFSET{% endif %}, {{ names.macro(spf, m.member) }}_OFFSET_CHECK, "{{ family.name }}.{{ m.member }} offset");
 {% endfor %}
 {% for m in members if m.member and m.elements > 1 and not m.cluster %}
-REGFORGE_STATIC_ASSERT(sizeof((({{ tname }} *)0)->{{ m.member }}[0]) == {{ spf }}_{{ m.member|upper }}_STRIDE, {{ spf }}_{{ m.member|upper }}_STRIDE_CHECK, "{{ family.name }}.{{ m.member }} element size vs dimIncrement");
+REGFORGE_STATIC_ASSERT(sizeof((({{ tname }} *)0)->{{ m.member }}[0]) == {{ names.macro(spf, m.member) }}_STRIDE, {{ names.macro(spf, m.member) }}_STRIDE_CHECK, "{{ family.name }}.{{ m.member }} element size vs dimIncrement");
 {% endfor %}
 {% for m in members if m.union and m.elements == 1 and m.index is none %}
-REGFORGE_STATIC_ASSERT(sizeof((({{ tname }} *)0)->{{ m.member }}) == {{ spf }}_{{ m.member|upper }}_SIZE, {{ spf }}_{{ m.member|upper }}_SIZE_CHECK, "{{ family.name }}.{{ m.member }} union size");
+REGFORGE_STATIC_ASSERT(sizeof((({{ tname }} *)0)->{{ m.member }}) == {{ names.macro(spf, m.member) }}_SIZE, {{ names.macro(spf, m.member) }}_SIZE_CHECK, "{{ family.name }}.{{ m.member }} union size");
 {% endfor %}
 {% set ssize = struct_size(src) %}
 {% if ssize is not none %}
@@ -338,29 +337,29 @@ REGFORGE_STATIC_ASSERT(sizeof({{ tname }}) == {{ spf }}_SIZE, {{ spf }}_SIZE_CHE
  * which instances share a layout. Aliases, not distinct types: a function
  * taking {{ tname }} * accepts any of them. */
 {% for periph in aliases %}
-typedef {{ tname }} {{ prefix|lower }}{{ periph.name|lower }}_t;
+typedef {{ tname }} {{ names.typedef(periph.name) }};
 {% endfor %}
 {% endif %}
 {% for periph in family.instances %}
-{% set pf = prefix ~ periph.name|upper %}
+{% set pf = names.instance(periph.name) %}
 
 /* {{ periph.name }} @ {{ to_bytes(periph.base_address)|hex32 }} */
 #define {{ pf }}_BASE ({{ to_bytes(periph.base_address)|hex32 }}UL)
 #define {{ pf }} (({{ tname }} *)(uintptr_t){{ pf }}_BASE)
 {% for irq in periph.interrupts %}
 {% set irq_shared = shared_vectors.get(irq.value) %}
-#define {{ prefix }}{{ irq.name }}_IRQ {{ prefix }}{{ irq.name }}_IRQn  /* {% if irq.description %}{{ irq.description }}, {% endif %}vector {{ irq.value }}{% if irq_shared %} -- shared with {% for other in irq_shared if other != periph.name %}{{ prefix }}{{ other|upper }}{% if not loop.last %}, {% endif %}{% endfor %}; demux in ISR{% endif %} */
+#define {{ names.irq(irq.name) }} {{ names.irq(irq.name, vector=true) }}  /* {% if irq.description %}{{ irq.description }}, {% endif %}vector {{ irq.value }}{% if irq_shared %} -- shared with {% for other in irq_shared if other != periph.name %}{{ names.instance(other) }}{% if not loop.last %}, {% endif %}{% endfor %}; demux in ISR{% endif %} */
 {% endfor %}
 {% for ai in array_indices(periph) %}
 
 /* {{ periph.name }}.{{ ai.label }} index names (dimArrayIndex) */
 {% for ev in ai.names %}
-#define {{ pf }}_{{ ai.name|upper }}_{{ ev.name|upper }} ({{ ev.value }}U){% if ev.description %}  /* {{ ev.description }} */{% endif +%}
+#define {{ names.macro(names.accessor(pf, ai.name), ev.name) }} ({{ ev.value }}U){% if ev.description %}  /* {{ ev.description }} */{% endif +%}
 {% endfor %}
 {% endfor %}
 {% for acc in accessors(family) %}
 {% set reg = acc.register %}
-{% set rn = pf ~ "_" ~ acc.name|upper %}
+{% set rn = names.accessor(pf, acc.name) %}
 
 /* {{ periph.name }}.{{ acc.label }}{% if reg.description %} - {{ reg.description }}{% endif %}{% if acc.alternates %}  [alternate: {{ acc.alternates|join(', ') }}]{% endif %} */
 {% if acc.count and pf != spf %}
@@ -378,18 +377,18 @@ typedef {{ tname }} {{ prefix|lower }}{{ periph.name|lower }}_t;
 #define {{ rn }}_RESET_MASK ({{ reg.reset_mask|hex32 }}UL)
 {% endif %}
 {% for field in reg.fields %}
-{% set fn = rn ~ "_" ~ field.name|upper %}
+{% set fn = names.macro(rn, field.name) %}
 {% if field.dim %}
 #define {{ fn }}_COUNT ({{ field.dim.count }}U)
-{% set fi = field.name|lower ~ "_index" %}
-#define {{ fn }}_Pos({{ fi }}) ({{ field.bit_offset }}U + ({{ fi }}) * {{ field.dim.increment }}U)
-#define {{ fn }}_Msk({{ fi }}) ({{ field.mask|hex32 }}UL << (({{ fi }}) * {{ field.dim.increment }}U))
+{% set fi = names.style.parameter(field.name) %}
+#define {{ names.style.position(fn) }}({{ fi }}) ({{ field.bit_offset }}U + ({{ fi }}) * {{ field.dim.increment }}U)
+#define {{ names.style.mask(fn) }}({{ fi }}) ({{ field.mask|hex32 }}UL << (({{ fi }}) * {{ field.dim.increment }}U))
 {% else %}
-#define {{ fn }}_Pos ({{ field.bit_offset }}U)
-#define {{ fn }}_Msk ({{ field.mask|hex32 }}UL)
+#define {{ names.style.position(fn) }} ({{ field.bit_offset }}U)
+#define {{ names.style.mask(fn) }} ({{ field.mask|hex32 }}UL)
 {% endif %}
 {% for ev in field.enums if ev.value is not none and not ev.dont_care %}
-#define {{ fn }}_{{ ev.name|upper }} ({{ ev.value }}U)
+#define {{ names.macro(fn, ev.name) }} ({{ ev.value }}U)
 {% endfor %}
 {% endfor %}
 {% endfor %}

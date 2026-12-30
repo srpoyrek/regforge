@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from regforge.ir import AlternateSet, Cluster, Peripheral, Register
+from regforge.naming import Identifier
 from regforge.writers.html.device.peripheral.dim import DimHtml
 
 
@@ -36,7 +37,7 @@ def placed_registers(peripheral: Peripheral) -> list[PlacedRegister]:
     def visit(
         sets: list[AlternateSet],
         clusters: list[Cluster],
-        prefix: str,
+        prefix: Identifier,
         base: int,
         note: str | None,
     ) -> None:
@@ -46,7 +47,7 @@ def placed_registers(peripheral: Peripheral) -> list[PlacedRegister]:
                 placed.append(
                     PlacedRegister(
                         register,
-                        prefix + register.name,
+                        str(prefix.child(register.name)),
                         base + register.address_offset,
                         note,
                         tuple(r.name for r in others),
@@ -59,10 +60,10 @@ def placed_registers(peripheral: Peripheral) -> list[PlacedRegister]:
             visit(
                 cluster.alternate_sets,
                 cluster.clusters,
-                prefix + cluster.name + ".",
+                prefix.child(cluster.name),
                 base + cluster.address_offset,
                 joined,
             )
 
-    visit(peripheral.alternate_sets, peripheral.clusters, "", 0, None)
+    visit(peripheral.alternate_sets, peripheral.clusters, Identifier(), 0, None)
     return placed

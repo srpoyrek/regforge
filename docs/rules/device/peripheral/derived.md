@@ -160,8 +160,13 @@ write more of the path.
 | `CH.CTRL.MODE.MODES` | the same, in the cluster `CH` of the peripheral |
 | `CH%s.A.MODES` | the set in a copy of the template `CH%s`: the copy nearest the derived set, else the first, with a `WARNING` |
 
-A peripheral copied from a base resolves its sets inside itself: `UART1`'s derived
-set finds `UART1`'s own base set, not `UART0`'s.
+A template reference selects copies of that declaration. For example,
+`R%s.F.Mode` can use `R0.F.Mode` and `R1.F.Mode` when `R%s` created them.
+A separate register called `RESETS` never qualifies, even if it appears first.
+The same check applies to peripheral, cluster and field templates.
+
+A peripheral copied from a base resolves its sets inside itself.
+A derived set in `UART1` finds its own base set in `UART1`.
 
 ### Rule 8: chains, and what cannot be resolved
 

@@ -140,3 +140,14 @@ def test_worked_examples_match_what_regforge_generates(tmp_path):
             if line.strip() and line.strip() not in generated:
                 stale.append(f"{title}: {line.strip()}")
     assert not stale, "documented output no longer matches regforge:\n  " + "\n  ".join(stale)
+
+
+def test_documented_hardware_paths_and_c_macros_match_the_same_sample():
+    examples = (RULES / "device/peripheral/output-names.md").read_text(encoding="utf-8")
+    golden = DOCS.parent / "tests/golden"
+    reference = (golden / "html/minimal.html").read_text(encoding="utf-8")
+    header = (golden / "c/minimal.h").read_text(encoding="utf-8")
+    for path, macro in (("PWMA.DT0", "DC_PWMA_DT0"), ("DMA.CH.CTRL", "DC_DMA_CH_CTRL(ch_index)")):
+        assert f"#{path}" in examples and macro in examples
+        assert f'id="{path}"' in reference
+        assert f"#define {macro} " in header

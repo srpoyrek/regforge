@@ -33,38 +33,36 @@ markdown_extensions:
   - admonition
   - pymdownx.superfences
 
-# Mirrors docs/rules/: the rules by element, top down (device, peripheral, register, field,
-# enumerated set, with the cluster beside the register), then one entry per input format, then
-# one per output target. A new format or target is one line under its heading.
+# Keep the hardware hierarchy in the source paths and group the menu by task.
 nav:
   - Home: index.md
-  - Rules:
-      - Overview: rules/README.md
-      - Device:
-          - Output structure: rules/device/structure.md
-          - Defaults: rules/device/defaults.md
-          - Address math: rules/device/address-math.md
-          - Access: rules/device/access.md
-          - Peripheral:
-              - Naming: rules/device/peripheral/naming.md
-              - Families: rules/device/peripheral/families.md
-              - Address blocks: rules/device/peripheral/address-blocks.md
-              - Interrupts: rules/device/peripheral/interrupts.md
-              - Arrays: rules/device/peripheral/arrays.md
-              - Derived registers and sets: rules/device/peripheral/derived.md
-              - Alternate registers: rules/device/peripheral/alternates.md
-              - Cluster:
-                  - Clusters: rules/device/peripheral/cluster/clusters.md
-              - Register:
-                  - Bits: rules/device/peripheral/register/bits.md
-                  - Data types: rules/device/peripheral/register/data-types.md
-                  - Side effects: rules/device/peripheral/register/side-effects.md
-                  - Field:
-                      - Fields: rules/device/peripheral/register/field/fields.md
-                      - Enumerated set:
-                          - Enumerated values: rules/device/peripheral/register/field/enum_set/enums.md
+  - Register map: rules/README.md
+  - Naming rules:
+      - Hardware names: rules/device/peripheral/naming.md
+      - Families and types: rules/device/peripheral/families.md
+      - HTML and C conventions: rules/device/peripheral/output-names.md
+  - Subsystems:
+      - Device and CPU: rules/device/device.md
+      - Peripherals:
+          - Address blocks: rules/device/peripheral/address-blocks.md
+          - Interrupts: rules/device/peripheral/interrupts.md
+          - Clusters: rules/device/peripheral/cluster/clusters.md
+      - Registers and fields:
+          - Bits: rules/device/peripheral/register/bits.md
+          - Fields: rules/device/peripheral/register/field/fields.md
+          - Enumerated values: rules/device/peripheral/register/field/enum_set/enums.md
+          - Data types: rules/device/peripheral/register/data-types.md
+          - Side effects and write constraints: rules/device/peripheral/register/side-effects.md
+  - Concepts:
+      - Arrays and copies: rules/device/peripheral/arrays.md
+      - Alternate views: rules/device/peripheral/alternates.md
+      - Inheritance: rules/device/peripheral/derived.md
+      - Defaults: rules/device/defaults.md
+      - Access: rules/device/access.md
+      - Address math: rules/device/address-math.md
   - Input formats:
       - CMSIS-SVD: rules/formats/svd.md
   - Output targets:
       - HTML: rules/targets/html.md
       - C: rules/targets/c.md
+      - C header structure: rules/device/structure.md

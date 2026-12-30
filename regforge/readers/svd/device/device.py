@@ -5,6 +5,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 from regforge.ir import DEFAULT_ADDRESS_UNIT_BITS, DEFAULT_BUS_WIDTH, Device
+from regforge.naming import DeviceNaming
 from regforge.readers.svd.device.access import AccessParser
 from regforge.readers.svd.device.cpu import CpuParser
 from regforge.readers.svd.device.peripheral.peripheral import PeripheralParser
@@ -32,7 +33,7 @@ class DeviceParser(ElementParser):
         cpu_element = root.find("cpu")
         vendor_ext = root.find("vendorExtensions")
         return Device(
-            name=child_text(root, "name") or "device",
+            name=DeviceNaming.name(child_text(root, "name")),
             description=child_text(root, "description"),
             vendor=child_text(root, "vendor"),
             series=child_text(root, "series"),

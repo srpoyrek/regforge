@@ -31,7 +31,9 @@ def test_cross_peripheral_overlaps_are_errors(lint_demo_device):
 
 def test_array_addressing_warnings_are_flagged(lint_demo_device):
     warnings = [f.message for f in run_checks(lint_demo_device) if f.severity is Severity.WARNING]
-    assert any("PWMX.CH[4]: array stride 8" in m and "CH0..CH3" in m for m in warnings)
+    assert any(
+        "PWMX.CH[4]: array stride 8" in m and "4 address unit(s) of padding" in m for m in warnings
+    )
     assert any("FIFOX.DATA%s: DATA8..DATA15 (8 of its 16 copies" in m for m in warnings)
     assert not any(m.startswith("FIFOX.DATA9") for m in warnings)  # one line, not eight
 

@@ -1,5 +1,22 @@
 # Naming rules
 
+[Hardware paths](#hardware-paths) · [Register prefixes and suffixes](#register-prefixes-and-suffixes) · [Type names](#type-names) · [Duplicate names](#duplicate-register-names)
+
+## Hardware paths
+
+Read `DMA.CH.CTRL` as peripheral `DMA`, cluster `CH`, register `CTRL`.
+A field adds another part to a path. An underscore inside a name stays
+part of that name. `DMA.CH_CTRL` is a different register.
+
+## Who decides each name?
+
+| Step | Decision | Example |
+|---|---|---|
+| Resolution | Which elements exist and how they relate | `R%s` creates two registers when `dim=2`. A fixed interrupt stays with the first peripheral copy. |
+| Naming | How to spell a hardware name and avoid conflicts | Labels `A,B` give `RA` and `RB`. A cluster called `DR_Cal` reserves that name when naming a view. |
+| Validation | Whether the hardware declarations agree | A 4-unit register with stride 8 leaves 4 units between elements. |
+| [HTML and C writers](output-names.md) | How to display or access the same hardware | HTML links to `#DMA.CH.CTRL`. The default C header uses `DC_DMA_CH_CTRL(ch_index)`. |
+
 In [DemoMCU](../../targets/html.md#read-an-array), one template defines two peripherals.
 
 | Where | Name | Meaning |
@@ -88,10 +105,10 @@ be unique within their block. Both `CH0.CTRL` and `CH1.CTRL` are valid.
 
 | Conflict | Result |
 |---|---|
-| A generated alternate would reuse `DR_Cal` | Keep the original. Name the new view `DR_Cal_2`. |
+| A generated alternate would reuse a register or cluster named `DR_Cal` | Try `DR_Cal_2`, skipping names already taken in any case. [See the shared suffix example](output-names.md#one-register-name). |
 | A literal `R0` and `R%s` both produce `R0` | Report both offsets. HTML keeps both labels with links `#P.R0` and `#P.R0:2`. |
 | `P.CH.CTRL` and `P.CH_CTRL` both produce `P_CH_CTRL` | HTML keeps separate paths. C generation stops with exit code 4. |
 
-Code: `regforge/resolve.py`, `regforge/families.py`, `regforge/check.py`, `regforge/writers/c.py`, `regforge/writers/html/device/device_facts.py`.
+Code: `regforge/naming/`, `regforge/resolve.py`, `regforge/families.py`, `regforge/check.py`.
 
-Tests: `tests/resolve/test_name_affixes.py`, `tests/core/test_header_struct_name.py`, `tests/core/test_type_name_collisions.py`, `tests/check/test_names.py`, `tests/writers/html/test_html_writer.py`.
+Tests: `tests/naming/`, `tests/resolve/test_name_affixes.py`, `tests/core/test_header_struct_name.py`, `tests/core/test_type_name_collisions.py`, `tests/check/test_names.py`, `tests/writers/html/test_html_writer.py`.

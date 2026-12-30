@@ -20,7 +20,7 @@ See [copies and views](arrays.md#copies-and-views) for a table that shows both r
 Code: `regforge/ir/device/peripheral/alternate_set.py` (`AlternateSet`), `regforge/ir/device/peripheral/registers_of.py`,
 `regforge/resolve.py` (`resolve_alternates`), `regforge/layout.py` (`union_naming`,
 the union slot), `regforge/check.py` (`check_alternate_registers`),
-`regforge/writers/c.py`.
+`regforge/naming/device/peripheral/alternate_set.py`, `regforge/writers/c/writer.py`.
 Tests: `tests/ir/device/peripheral/test_alternate_set.py`, `tests/ir/device/peripheral/test_registers_of.py`,
 `tests/resolve/test_alternates.py`, `tests/resolve/test_alternate_groups.py`,
 `tests/core/test_alternates_layout.py`,
@@ -164,7 +164,8 @@ only if they sit at one offset and have one `dim` shape.
 |---|---|
 | `PWM_TMCR` in group `PWM`, no other register of that name | nothing changes; the group is a label |
 | `DR`, and `DR` in group `Cal`, at one offset | the second is `DR_Cal`, a view of `DR`: one union |
-| A generated `DR_Cal` would reuse a declared name | Keep the declared name. Try `DR_Cal_2`, then `DR_Cal_3`, ignoring case for C macros. |
+| A generated `DR_Cal` would reuse a register or cluster name | Keep the declared name. Try `DR_Cal_2`, then `DR_Cal_3`, ignoring case. [Every writer uses the same suffix](output-names.md#one-register-name). |
+| A sibling cluster is named `P_DR_Cal_REG` and register affixes are `P_` and `_REG` | The new view becomes `P_DR_Cal_2_REG`. A cluster in another block has no effect. |
 | `DR` in group `A` and `DR` in group `B`, no plain `DR` | `DR_A` and `DR_B`; the first is the primary |
 | `CTRL` in group `SPI` at `0x0` and `CTRL` in group `I2C` at `0x10` | `CTRL_SPI` and `CTRL_I2C`; two registers, not views; no finding |
 | the same name at one offset but another `dim` shape | renamed, not linked; no finding |

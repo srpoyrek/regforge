@@ -135,14 +135,13 @@ header adds no bytes at `-Os`.
 **https://srpoyrek.github.io/regforge/** — built from [docs/](docs/) and
 published on every push to `main`.
 
-What regforge does with each part of an SVD file is in
-[docs/rules/](docs/rules/): each rule states what it does, shows input and
-output, lists the corner cases, and links to the input format it reads and the
-output target it emits. Among them, [derived.md](docs/rules/device/peripheral/derived.md) covers
-how `derivedFrom` is resolved for registers and enumerated-value sets,
-[alternates.md](docs/rules/device/peripheral/alternates.md) how alternate registers and
-`alternateGroup` become one union, and [arrays.md](docs/rules/device/peripheral/arrays.md) how
-`<dim>` is expanded. To view it locally:
+The [register map guide](docs/rules/README.md) groups the reference by task.
+
+- [Naming rules](docs/rules/device/peripheral/naming.md) cover hardware names, families and [HTML and C conventions](docs/rules/device/peripheral/output-names.md).
+- [Subsystems](docs/rules/README.md#subsystems) cover the chip, peripherals, registers and fields.
+- [Concepts](docs/rules/README.md#concepts) explain arrays, alternate views, inheritance and access.
+
+To view it locally:
 
 ```bash
 mkdocs serve        # live at http://127.0.0.1:8000, reloads on save
@@ -150,6 +149,12 @@ nox -s docs         # strict build to site/
 ```
 
 ## Extending
+
+[Shared naming](regforge/naming/) resolves hardware paths and names once.
+The [HTML writer](regforge/writers/html/naming.py) builds links and display labels.
+The [C writer](regforge/writers/c/naming.py) applies [C spelling conventions](regforge/writers/c/convention.py)
+to identifiers and checks the resulting names for collisions.
+In Python, `CWriter(convention=...)` accepts a `CConvention` subclass. The CLI uses the defaults.
 
 **Add an input format:** subclass `Reader` in a new module under
 [regforge/readers/](regforge/readers/), set `format_name` and

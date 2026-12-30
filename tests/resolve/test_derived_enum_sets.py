@@ -199,3 +199,53 @@ def test_the_field_then_reports_the_derived_names_and_numbers():
     field_ = _field("B", copy_of)
     resolve_derived(_device(_reg("R", _field("A", _modes()), field_)))
     assert field_.enum_name(1) == "ON" and field_.enum_value("OFF", EnumUsage.READ) == 0
+
+
+def test_template_lookup_ignores_similarly_named_literals_in_either_order():
+    for literal_first in (True, False):
+        unrelated = EnumSet(name="Mode", values=[EnumeratedValue("OFF", 0)])
+        modes = EnumSet(name="Mode", values=[EnumeratedValue("ON", 1)])
+        literal = _reg("RESETS", _field("F", unrelated))
+        template = Register("R%s", 4, dim=Dim(2, 4), fields=[_field("F", modes)])
+        target = EnumSet(derived_from="R%s.F.Mode")
+        sources = [literal, template] if literal_first else [template, literal]
+        device = _device(*sources, _reg("DEST", _field("F", target)))
+        assert not expand_dim(device)
+        warnings = resolve_derived(device)
+        assert len(warnings) == 1 and "names 2 equally near sets" in warnings[0]
+        assert [(v.name, v.value) for v in target.values] == [("ON", 1)]
+
+
+def test_literal_with_the_right_prefix_cannot_supply_a_missing_template():
+    target = EnumSet(derived_from="R%s.F.MODES")
+    device = _device(_reg("RESETS", _field("F", _modes())), _reg("Q", _field("A", target)))
+    assert "no such enumeratedValues" in resolve_derived(device)[0]
+    assert not target.values
+
+
+def test_every_level_of_a_qualified_path_checks_the_source_template():
+    target = EnumSet(derived_from="P%s.CH%s.R%s.F%s.MODES")
+    field = _field("F%s", _modes())
+    field.dim = Dim(1, 1)
+    register = Register("R%s", 0, dim=Dim(1, 4), fields=[field])
+    cluster = Cluster("CH%s", 0, dim=Dim(1, 4), registers=[register])
+    base = Peripheral("P%s", 0, dim=Dim(1, 16), clusters=[cluster])
+    other = Peripheral(
+        "PORT",
+        16,
+        clusters=[Cluster("CHANNEL", 0, registers=[_reg("RESETS", _field("FLAG", _modes()))])],
+    )
+    user = Peripheral("Q", 32, registers=[_reg("DEST", _field("A", target))])
+    device = Device("Chip", peripherals=[other, base, user])
+    assert not expand_dim(device)
+    assert not resolve_derived(device)
+    assert len(target.values) == 2
+
+
+def test_array_reference_matches_the_retained_register():
+    target = EnumSet(derived_from="CC[%s].F.MODES")
+    base = Register("CC[%s]", 0, dim=Dim(2, 4), fields=[_field("F", _modes())])
+    device = _device(base, _reg("Q", _field("A", target)))
+    assert not expand_dim(device)
+    assert not resolve_derived(device)
+    assert len(target.values) == 2

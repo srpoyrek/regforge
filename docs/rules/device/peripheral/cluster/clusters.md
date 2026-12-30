@@ -17,7 +17,7 @@ and `CH.XFER_Periph` both sit at offset `0x0C` inside a channel, which
 gives `0x10 + 0x0C = 0x1C` for the first channel.
 
 Code: `regforge/ir/device/peripheral/cluster/cluster.py` (`Cluster`), `regforge/layout.py` (`cluster_layout`),
-`regforge/writers/c.py` (`_cluster_types`).
+`regforge/writers/c/writer.py` (`_cluster_types`), `regforge/writers/c/naming.py`.
 Tests: `tests/readers/svd/whole_file/test_clusters.py`, `tests/core/test_layout.py`,
 `tests/writers/c/test_clusters.py`.
 

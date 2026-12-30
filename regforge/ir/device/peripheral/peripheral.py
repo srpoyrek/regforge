@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from regforge.ir.device.peripheral.registers_of import RegistersOf
+from regforge.naming import RegisterNaming
 
 if TYPE_CHECKING:
     from regforge.ir import (
@@ -97,6 +98,6 @@ class Peripheral:
         if not before and not after:
             return
         for register in self.registers:
-            register.name = f"{before}{register.name}{after}"
+            register.name = RegisterNaming.affix(register.name, before, after)
         for cluster in self.clusters:
             cluster.affix_register_names(before, after)

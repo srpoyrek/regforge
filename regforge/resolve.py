@@ -49,16 +49,22 @@ from .ir import (
     Register,
     walk_clusters,
 )
+from .naming import (
+    AlternateSetNaming,
+    ClusterNaming,
+    DimNaming,
+    Identifier,
+    InterruptNaming,
+    PeripheralNaming,
+    RegisterNaming,
+)
 from .resolution.device.peripheral.alternate_set import AlternateSetResolution
 from .resolution.device.peripheral.dim import DimResolution
+from .resolution.device.peripheral.interrupt import InterruptResolution
 
 _T = TypeVar("_T")
 _Named = TypeVar("_Named", Cluster, Peripheral, Register)
 
-#: The placeholders SVD allows in a ``<dim>`` template's name: ``%s`` for
-#: separately named copies, ``[%s]`` for an array kept as one element.
-_COPY = "%s"
-_ARRAY = "[%s]"
 #: Separates the parts of a ``derivedFrom`` path: ``PORT.PMUX0_%s``, ``CH.CTRL``.
 _PATH_SEPARATOR = "."
 
@@ -74,33 +80,23 @@ def _first(*values: _T | None) -> _T | None:
 # --- dim expansion ---
 
 
-def _stem(pattern: str) -> str:
-    """The name pattern without its placeholder: ``UART%s`` -> ``UART``, ``PORT_%s`` -> ``PORT``."""
-    return pattern.replace(_ARRAY, "").replace(_COPY, "").strip("_")
-
-
-def _strip(name: str) -> str:
-    """The name with every placeholder removed: what one lone instance is called."""
-    return name.replace(_ARRAY, "").replace(_COPY, "")
-
-
 def _keep_as_array(element: Register | Cluster | Field) -> None:
     """Retain the array shape after validation, with a bare name for the writers."""
     assert element.dim is not None
-    element.name = element.name.replace(_ARRAY, "")
+    element.name = DimNaming.array_name(element.name)
     element.dim.array = True
     element.dim.index = None
     if isinstance(element, Register) and element.display_name:
-        element.display_name = _strip(element.display_name)
+        element.display_name = RegisterNaming.display(element.display_name)
     if isinstance(element, Cluster) and not element.header_struct_name:
         element.header_struct_name = element.dim.name
 
 
 def _keep_one(element: Register | Cluster | Field | Peripheral, template: str) -> None:
     """Leave a template that cannot be expanded as a single, placeholder-free instance."""
-    element.name = _strip(element.name)
+    element.name = DimNaming.bare(element.name)
     if isinstance(element, Register) and element.display_name:
-        element.display_name = _strip(element.display_name)
+        element.display_name = RegisterNaming.display(element.display_name)
     element.dim = None
     element.expanded_from = template
 
@@ -112,7 +108,7 @@ def _expand_fields(register: Register, where: str, findings: list[Finding]) -> N
         if field_.dim is None or field_.dim.array:
             expanded.append(field_)
             continue
-        path = f"{where}.{field_.name}"
+        path = str(Identifier((where, field_.name)))
         rule = DimResolution(field_.dim, field_.name, path)
         findings += rule.findings()
         plan = rule.labels
@@ -141,7 +137,7 @@ def _expand_fields(register: Register, where: str, findings: list[Finding]) -> N
                 clone.dim = None
                 clone.expanded_from = field_.name
                 clone.origin = DimOrigin(field_.name, field_.dim, index, label, declaration)
-                clone.name = pattern.replace(_COPY, label)
+                clone.name = DimNaming.expand(pattern, label)
                 clone.bit_offset = field_.bit_offset + clone.origin.offset
                 expanded.append(clone)
     register.fields = expanded
@@ -152,10 +148,10 @@ def _expand_register(
 ) -> list[Register]:
     """The registers that replace ``register``: itself, its copies, or none for ``<dim>`` 0."""
     # Fields first, on the template, so every copy carries the expanded set.
-    _expand_fields(register, f"{where}.{register.name}", findings)
+    path = str(Identifier((where, register.name)))
+    _expand_fields(register, path, findings)
     if register.dim is None or register.dim.array:
         return [register]
-    path = f"{where}.{register.name}"
     rule = DimResolution(register.dim, register.name, path)
     findings += rule.findings()
     plan = rule.labels
@@ -174,9 +170,9 @@ def _expand_register(
         clone.dim = None
         clone.expanded_from = register.name
         clone.origin = DimOrigin(register.name, register.dim, index, label, declaration)
-        clone.name = pattern.replace(_COPY, label)
+        clone.name = DimNaming.expand(pattern, label)
         if register.display_name:
-            clone.display_name = register.display_name.replace(_COPY, label)
+            clone.display_name = RegisterNaming.display(register.display_name, label)
         clone.address_offset = register.address_offset + clone.origin.offset
         copies.append(clone)
     return copies
@@ -210,7 +206,7 @@ def _expand_clusters(clusters: list[Cluster], where: str, findings: list[Finding
     """The cluster list with every ``%s`` template replaced by its copies, recursively."""
     expanded: list[Cluster] = []
     for declaration, cluster in enumerate(clusters):
-        path = f"{where}.{cluster.name}"
+        path = str(Identifier((where, cluster.name)))
         cluster.alternate_sets = _expand_registers(cluster.alternate_sets, path, findings)
         cluster.clusters = _expand_clusters(cluster.clusters, path, findings)
         if cluster.dim is None or cluster.dim.array:
@@ -231,13 +227,13 @@ def _expand_clusters(clusters: list[Cluster], where: str, findings: list[Finding
             pattern = rule.pattern
             # The copies share one struct type: the vendor's headerStructName,
             # else its dimName, else the pattern's stem.
-            type_name = cluster.header_struct_name or cluster.dim.name or _stem(pattern)
+            type_name = ClusterNaming.request(cluster.header_struct_name, cluster.dim.name, pattern)
             for index, label in enumerate(plan):
                 clone = copy.deepcopy(cluster)
                 clone.dim = None
                 clone.expanded_from = cluster.name
                 clone.origin = DimOrigin(cluster.name, cluster.dim, index, label, declaration)
-                clone.name = pattern.replace(_COPY, label)
+                clone.name = DimNaming.expand(pattern, label)
                 clone.address_offset = cluster.address_offset + clone.origin.offset
                 clone.header_struct_name = type_name
                 expanded.append(clone)
@@ -305,44 +301,27 @@ def expand_dim(device: Device) -> list[Finding]:
         if not plan:
             continue
         pattern = rule.pattern
-        # An interrupt named with %s is per copy: the label goes in and the
-        # vector is shared, which shared_vectors() marks at each instance. One
-        # without %s stays on copy 0 alone -- several copies on one vector under
-        # one name is the slip check_derived_interrupts flags for derivedFrom,
-        # and it is reported the same way.
-        fixed = [irq for irq in peripheral.interrupts if _COPY not in irq.name]
-        if fixed and len(plan) > 1:
-            first = pattern.replace(_COPY, plan[0])
-            others = ", ".join(pattern.replace(_COPY, label) for label in plan[1:])
-            for irq in fixed:
-                findings.append(
-                    Finding(
-                        Severity.WARNING,
-                        f"{pattern}: interrupt '{irq.name}' (vector {irq.value}) has no %s -- "
-                        f"attached to {first} only; {others} have no vector of their own",
-                    )
-                )
-        stem = _stem(pattern)
+        interrupts = [InterruptResolution(irq, pattern, plan) for irq in peripheral.interrupts]
+        for interrupt_rule in interrupts:
+            findings += interrupt_rule.findings()
         for index, label in enumerate(plan):
             clone = copy.deepcopy(peripheral)
             clone.dim = None
             clone.expanded_from = peripheral.name
             clone.origin = DimOrigin(peripheral.name, peripheral.dim, index, label, declaration)
-            clone.name = pattern.replace(_COPY, label)
+            clone.name = DimNaming.expand(pattern, label)
             clone.base_address = peripheral.base_address + clone.origin.offset
-            # dimName names the type below headerStructName and above groupName;
-            # giving it the headerStructName slot is exactly that precedence.
-            if not clone.header_struct_name:
-                clone.header_struct_name = peripheral.dim.name
-            if not clone.group_name:
-                clone.group_name = stem
+            clone.header_struct_name = PeripheralNaming.request(
+                peripheral.header_struct_name, peripheral.dim.name
+            )
+            clone.group_name = PeripheralNaming.group(peripheral.group_name, pattern)
             clone.interrupts = [
-                copy.deepcopy(interrupt)
-                for interrupt in peripheral.interrupts
-                if index == 0 or _COPY in interrupt.name
+                irq
+                for irq, assignment in zip(clone.interrupts, interrupts)
+                if assignment.applies_to(index)
             ]
-            for interrupt in clone.interrupts:
-                interrupt.name = interrupt.name.replace(_COPY, label)
+            for irq in clone.interrupts:
+                irq.name = InterruptNaming.for_copy(irq.name, label)
             expanded.append(clone)
     device.peripherals = expanded
     return findings
@@ -380,7 +359,7 @@ def resolve_derived(device: Device) -> list[str]:
         has_layout = bool(peripheral.alternate_sets or peripheral.clusters)
         unchanged = "left as written" if has_layout else "left empty"
         base = by_name.get(peripheral.derived_from)
-        if base is None and _COPY in peripheral.derived_from:
+        if base is None and DimNaming.has_placeholder(peripheral.derived_from):
             # The template is gone once expanded; a file naming it means its
             # copies, and the first copy is the one that carries the base's
             # address, so that is the base. Re-pointed so the family and the
@@ -488,10 +467,11 @@ def _named(items: Sequence[_Named], wanted: str) -> list[_Named]:
 
     ``CC[%s]`` names the array kept as ``CC``; ``PMUX0_%s`` names the copies expanded from it.
     """
-    if _COPY in wanted and _ARRAY not in wanted:
-        return [item for item in items if item.expanded_from == wanted]
-    plain = wanted.replace(_ARRAY, "")
-    return [item for item in items if item.name == plain]
+    return [
+        item
+        for item in items
+        if DimNaming.matches(item.name, wanted, expanded_from=item.expanded_from)
+    ]
 
 
 def _descend(
@@ -584,7 +564,7 @@ def _resolve_register_bases(device: Device) -> list[str]:
             )
             return None
         base = found[0]
-        if _COPY in wanted and _ARRAY not in wanted:
+        if DimNaming.is_copy_template(wanted):
             if register.expanded_from is None:
                 warnings.append(
                     f"{label}: derivedFrom names the template '{wanted}' -- resolved to its "
@@ -619,7 +599,7 @@ def _resolve_register_bases(device: Device) -> list[str]:
         if base is not None:
             resolve(base)
             _inherit_register(register, base)
-            if _COPY in wanted:
+            if DimNaming.has_placeholder(wanted):
                 register.derived_from = base.name  # the template is gone; name what it became
         resolving.discard(id(register))
         done.add(id(register))
@@ -633,59 +613,48 @@ def _resolve_register_bases(device: Device) -> list[str]:
 
 
 class _EnumSite(NamedTuple):
-    """Where an enumerated set sits.
+    """Keep each element on the path so references can check its source template."""
 
-    Attributes:
-        path: The names from its peripheral down to its field: the peripheral, the
-            clusters, the register, the field.
-        enum_set: The set.
-    """
-
-    path: tuple[str, ...]
+    parents: tuple[Peripheral | Cluster | Register | Field, ...]
     enum_set: EnumSet
+
+    @property
+    def path(self) -> tuple[str, ...]:
+        return tuple(parent.name for parent in self.parents)
 
 
 def _register_homes(
-    prefix: tuple[str, ...], clusters: list[Cluster]
-) -> Iterator[tuple[tuple[str, ...], list[Register]]]:
-    """The registers of every cluster under ``clusters``, with the names that lead to them."""
+    prefix: tuple[Peripheral | Cluster, ...], clusters: list[Cluster]
+) -> Iterator[tuple[tuple[Peripheral | Cluster, ...], list[Register]]]:
+    """Walk nested clusters with their declarations intact."""
     for cluster in clusters:
-        here = (*prefix, cluster.name)
+        here = (*prefix, cluster)
         yield here, cluster.registers
         yield from _register_homes(here, cluster.clusters)
 
 
 def _enum_sites(device: Device) -> list[_EnumSite]:
-    """Every enumerated set of the device with where it sits, in the order they are declared."""
+    """Collect enumerated sets in declaration order."""
     sites: list[_EnumSite] = []
     for peripheral in device.peripherals:
-        root = (peripheral.name,)
+        root = (peripheral,)
         homes = [(root, peripheral.registers), *_register_homes(root, peripheral.clusters)]
         for home, registers in homes:
             for register in registers:
                 for field_ in register.fields:
-                    path = (*home, register.name, field_.name)
-                    sites += [_EnumSite(path, enum_set) for enum_set in field_.enum_sets]
+                    parents = (*home, register, field_)
+                    sites += [_EnumSite(parents, group) for group in field_.enum_sets]
     return sites
 
 
-def _is_called(name: str, segment: str) -> bool:
-    """Whether ``name`` is what a path ``segment`` means; ``%s`` stands for any label."""
-    plain = segment.replace(_ARRAY, "")
-    if _COPY not in plain:
-        return name == plain
-    head, _, tail = plain.partition(_COPY)
-    return len(name) >= len(head) + len(tail) and name.startswith(head) and name.endswith(tail)
-
-
 def _ends_with(site: _EnumSite, parts: list[str]) -> bool:
-    """Whether the set's own name, and the names above it, end in the path ``parts``."""
-    if site.enum_set.name is None:
+    """Match the literal set name and the supplied suffix of its hardware path."""
+    if site.enum_set.name != parts[-1] or len(parts) > len(site.parents) + 1:
         return False
-    full = (*site.path, site.enum_set.name)
-    if len(parts) > len(full):
-        return False
-    return all(_is_called(name, part) for name, part in zip(full[-len(parts) :], parts))
+    return all(
+        DimNaming.matches(parent.name, part, expanded_from=parent.expanded_from)
+        for parent, part in zip(reversed(site.parents), reversed(parts[:-1]))
+    )
 
 
 def _shared(left: tuple[str, ...], right: tuple[str, ...]) -> int:
@@ -728,8 +697,9 @@ def _resolve_enum_bases(device: Device) -> list[str]:
     resolving: set[int] = set()
 
     def base_of(site: _EnumSite, wanted: str) -> EnumSet | None:
-        label = _PATH_SEPARATOR.join(site.path)
-        found = [c for c in sites if c is not site and _ends_with(c, wanted.split(_PATH_SEPARATOR))]
+        label = str(Identifier(site.path))
+        parts = wanted.split(_PATH_SEPARATOR)
+        found = [c for c in sites if c is not site and _ends_with(c, parts)]
         if not found:
             warnings.append(
                 f"{label}: derivedFrom '{wanted}' -- no such enumeratedValues; nothing inherited"
@@ -738,7 +708,7 @@ def _resolve_enum_bases(device: Device) -> list[str]:
         nearest = max(_shared(c.path, site.path) for c in found)
         best = [c for c in found if _shared(c.path, site.path) == nearest]
         if len(best) > 1:
-            first = _PATH_SEPARATOR.join(best[0].path)
+            first = str(Identifier(best[0].path))
             warnings.append(
                 f"{label}: derivedFrom '{wanted}' names {len(best)} equally near sets -- "
                 f"used the first, in {first}"
@@ -751,7 +721,7 @@ def _resolve_enum_bases(device: Device) -> list[str]:
             return
         if id(site.enum_set) in resolving:
             warnings.append(
-                f"{_PATH_SEPARATOR.join(site.path)}: derivedFrom '{wanted}' is a cycle -- "
+                f"{str(Identifier(site.path))}: derivedFrom '{wanted}' is a cycle -- "
                 "left as written"
             )
             return
@@ -771,44 +741,22 @@ def _resolve_enum_bases(device: Device) -> list[str]:
 # --- alternate registers ---
 
 
-def _name_groups(sets: list[AlternateSet]) -> dict[int, Register]:
-    """Rename the grouped registers whose name another register of the block shares.
-
-    ``<alternateGroup>`` lets a name be used again in another group, so ``DR`` in group
-    ``Cal`` beside a plain ``DR`` is read as ``DR_Cal``: a name of its own for the
-    header, with the plain register its primary view. A group whose name nothing else in
-    the block uses is only a label, and the register keeps the name it was declared with.
-
-    Returns, for each renamed register whose set declares no alternate of its own, the
-    register that kept the name when the two sit at one offset and share a shape: the
-    view that reusing the name implies. At another offset the registers are two
-    different things that happen to share a name, and are only renamed.
-    """
-    registers = [view for alternate_set in sets for view in alternate_set.views]
-    declared = {
-        id(view) for alternate_set in sets if alternate_set.joins for view in alternate_set.views
-    }
+def _name_groups(
+    registers: list[Register], names: AlternateSetNaming, declared: set[int]
+) -> dict[int, Register]:
+    """Choose primary views and link only grouped duplicates sharing a location and shape."""
     by_name: dict[str, list[Register]] = {}
     for register in registers:
         by_name.setdefault(register.name, []).append(register)
     implied: dict[int, Register] = {}
-    taken = {name.upper() for name in by_name}
     for sharing in by_name.values():
-        grouped = [register for register in sharing if register.alternate_group]
-        if len(sharing) < 2 or not grouped:
+        if len(sharing) < 2:
             continue
-        plain = [register for register in sharing if not register.alternate_group]
-        primary = plain[0] if plain else grouped[0]
-        for register in grouped:
-            stem = f"{register.name}_{register.alternate_group}"
-            candidate = stem
-            suffix = 2
-            while candidate.upper() in taken:
-                candidate = f"{stem}_{suffix}"
-                suffix += 1
-            taken.add(candidate.upper())
-            register.name = candidate
-        for register in grouped:
+        primary = next((r for r in sharing if not r.alternate_group), sharing[0])
+        for register in sharing:
+            if not register.alternate_group:
+                continue
+            register.name = names.view(register.name, register.alternate_group)
             if (
                 register is not primary
                 and id(register) not in declared
@@ -820,7 +768,7 @@ def _name_groups(sets: list[AlternateSet]) -> dict[int, Register]:
 
 
 def _link_alternates(
-    where: str, sets: list[AlternateSet], findings: list[Finding]
+    where: str, block: Peripheral | Cluster, affixes: tuple[str, str], findings: list[Finding]
 ) -> list[AlternateSet]:
     """Merge the declared and implied views of one block into sets, primary first.
 
@@ -831,8 +779,15 @@ def _link_alternates(
     rest in file order. Every set that comes out has ``joins`` cleared, since it was
     acted on.
     """
-    implied = _name_groups(sets)
+    sets = block.alternate_sets
     registers = [view for alternate_set in sets for view in alternate_set.views]
+    names = AlternateSetNaming(
+        (register.name for register in registers),
+        (cluster.name for cluster in block.clusters),
+        *affixes,
+    )
+    declared = {id(view) for group in sets if group.joins for view in group.views}
+    implied = _name_groups(registers, names, declared)
     parent: dict[int, int] = {id(register): id(register) for register in registers}
 
     def find(key: int) -> int:
@@ -886,11 +841,10 @@ def resolve_alternates(device: Device) -> list[Finding]:
     """
     findings: list[Finding] = []
     for peripheral in device.peripherals:
-        peripheral.alternate_sets = _link_alternates(
-            peripheral.name, peripheral.alternate_sets, findings
-        )
+        affixes = (peripheral.prepend_to_name or "", peripheral.append_to_name or "")
+        peripheral.alternate_sets = _link_alternates(peripheral.name, peripheral, affixes, findings)
         for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
-            cluster.alternate_sets = _link_alternates(path, cluster.alternate_sets, findings)
+            cluster.alternate_sets = _link_alternates(path, cluster, affixes, findings)
     return findings
 
 
@@ -965,7 +919,7 @@ def _resolve_clusters(
             cluster.default_reset_mask,
             inherited,
         )
-        path = f"{where}.{cluster.name}"
+        path = str(Identifier((where, cluster.name)))
         _resolve_registers(cluster.registers, path, own, warnings)
         _resolve_clusters(cluster.clusters, path, own, warnings)
 

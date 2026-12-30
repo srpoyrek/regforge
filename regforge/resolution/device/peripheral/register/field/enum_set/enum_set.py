@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from regforge.finding import Finding, Severity
 from regforge.ir import Access, EnumeratedValue, EnumSet
+from regforge.naming import EnumSetNaming
 from regforge.resolution.base import Resolution
 from regforge.resolution.device.peripheral.register.field.enum_set.enum_usage import (
     EnumUsageResolution,
@@ -46,7 +47,7 @@ class EnumSetResolution(Resolution):
         self.width = width
         self.where = where
         self.access = access
-        self.label = enum_set.name or f"the {enum_set.usage.value} set"
+        self.label = EnumSetNaming.label(enum_set)
 
     def _value(self, entry: EnumeratedValue) -> EnumeratedValueResolution:
         return EnumeratedValueResolution(entry, self.width, self.where)

@@ -16,6 +16,8 @@ fields and allowed values. Open the full reference to browse all peripherals.
 
 ## Navigate the reference
 
+Compare the [HTML link and C macro](../device/peripheral/output-names.md) for the same register.
+
 **Overview** shows the device, processor and peripheral list. Select a
 peripheral to see its registers. Select a register to inspect its fields,
 or follow a shared address link to another view of the same word.

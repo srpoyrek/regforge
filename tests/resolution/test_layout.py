@@ -86,3 +86,16 @@ def test_a_module_holds_at_most_one_public_class(path):
 def test_the_top_of_the_mirror_holds_only_the_tests_of_the_shared_modules():
     top = {path.name for path in MIRROR.glob("test_*.py")}
     assert top == {f"test_{stem}.py" for stem in SHARED} | {"test_layout.py"}
+
+
+def test_hardware_passes_are_independent_of_output_writers():
+    import ast
+
+    for path in [*_modules(), RESOLUTION.parent / "resolve.py", RESOLUTION.parent / "check.py"]:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                assert "writers" not in (node.module or "").split("."), path
+                assert all(alias.name != "writers" for alias in node.names), path
+            if isinstance(node, ast.Import):
+                assert all("writers" not in alias.name.split(".") for alias in node.names), path

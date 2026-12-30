@@ -45,6 +45,9 @@ from regforge.resolution.device.peripheral.dim import DimResolution as DimResolu
 from regforge.resolution.device.peripheral.dim_origin import (
     DimOriginResolution as DimOriginResolution,
 )
+from regforge.resolution.device.peripheral.interrupt import (
+    InterruptResolution as InterruptResolution,
+)
 from regforge.resolution.device.peripheral.register.bit import BitResolution as BitResolution
 from regforge.resolution.device.peripheral.register.data_type import (
     DataTypeResolution as DataTypeResolution,

@@ -17,6 +17,7 @@ from __future__ import annotations
 from enum import Enum
 
 from .ir import Cpu
+from .naming import CpuNaming
 
 
 class InterruptController(Enum):
@@ -71,7 +72,7 @@ def controller_for(cpu: Cpu | None) -> InterruptController | None:
     """The interrupt controller for ``cpu``, or ``None`` if the core is unknown."""
     if cpu is None or cpu.name is None:
         return None
-    return CORE_CONTROLLERS.get(cpu.name.strip().upper())
+    return CORE_CONTROLLERS.get(CpuNaming.lookup(cpu.name))
 
 
 def is_cortex_m(cpu: Cpu | None) -> bool:

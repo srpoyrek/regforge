@@ -1,13 +1,11 @@
 # C
 
-How the decisions in the rule pages are spelled as C. See the [HTML target](html.md) for browser output.
+See [HTML and C conventions](../device/peripheral/output-names.md) to compare
+one hardware name in a [browser](html.md) and in a generated header.
+The [naming rules](../device/peripheral/naming.md) explain how regforge chooses
+the shared name before it generates C identifiers.
 
-Code: `regforge/writers/c.py`, `regforge/writers/templates/c/`.
-
-How a name chosen in [naming.md](../device/peripheral/naming.md) becomes an identifier in
-the header, and what other identifiers point at it.
-
-Code: `regforge/writers/c.py`, `regforge/writers/templates/c/header.h.j2`.
+Code: `regforge/writers/c/writer.py`, `regforge/writers/c/naming.py`, `regforge/writers/c/convention.py`, `regforge/writers/templates/c/header.h.j2`.
 
 ## File order
 
@@ -159,7 +157,7 @@ takes the alias; the second is skipped for the same reason.
 How the member list decided in [address-blocks.md](../device/peripheral/address-blocks.md)
 and [address-math.md](../device/address-math.md) is written as C.
 
-Code: `regforge/writers/c.py` (`_c_layout`), the header template.
+Code: `regforge/writers/c/writer.py` (`_c_layout`), the header template.
 
 ## Layout constants
 

@@ -1,4 +1,6 @@
-# Family rules
+<a id="family-rules"></a>
+
+# Families and types
 
 A **family** is a set of peripherals that share a C struct. For example,
 `UART0` and `UART1` can both use `uart_t` at different base addresses.
@@ -52,6 +54,6 @@ Use the first member in the set without a `derivedFrom`. If every member
 is derived, use the first member in the set. Its registers and blocks define
 the struct. The [naming rules](naming.md) decide the type name separately.
 
-Code: `regforge/families.py`, `regforge/check.py`.
+Code: `regforge/naming/device/peripheral/family.py`, `regforge/families.py`, `regforge/check.py`.
 
-Tests: `tests/core/test_families.py`, `tests/core/test_header_struct_name.py`, `tests/core/test_type_name_collisions.py`, `tests/check/test_group_divergence.py`.
+Tests: `tests/naming/device/peripheral/test_family.py`, `tests/core/test_families.py`, `tests/core/test_header_struct_name.py`, `tests/core/test_type_name_collisions.py`, `tests/check/test_group_divergence.py`.

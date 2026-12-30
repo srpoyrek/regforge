@@ -8,6 +8,7 @@ name where each copy's label goes. The three values mean the same thing on a
 peripheral, a cluster, a register and a field.
 
 Code: `regforge/readers/svd/device/peripheral/dim.py`,
+`regforge/naming/device/peripheral/dim.py`,
 `regforge/resolve.py` (`expand_dim`), `regforge/ir/device/peripheral/dim_origin.py`,
 `regforge/ir/device/peripheral/array_group.py`, `regforge/resolution/device/peripheral/dim.py`,
 `regforge/resolution/device/peripheral/dim_origin.py`,
@@ -148,7 +149,7 @@ and [the whole header](../../targets/c.md#a-peripheral-array-with-a-register-arr
 | Array | Stride | Result |
 |---|---|---|
 | register `[%s]` | equal to the element size | one packed array member |
-| register `[%s]` | larger than the element | not a packed array, so each element becomes a member of its own (`CH0`..`CH3`) with the holes as padding, and the `CH(ch_index)` macro steps by the true stride from the layout constants; `WARNING` |
+| register `[%s]` | larger than the element | `WARNING` reports the gap between elements in address units. The [C writer](../../targets/c.md#array-members) emits separate members and an indexed macro. |
 | register, cluster or field, either spelling | smaller than one element | `ERROR` finding: the elements overlap; the layout refuses it too (`LayoutError`, exit 4) |
 | cluster `[%s]` | larger than its contents | the element struct is padded to the stride and its size asserted |
 | cluster `[%s]` | smaller than its contents | refused: `LayoutError`, and an `ERROR` finding |

@@ -4,6 +4,7 @@ import inspect
 
 import pytest
 
+import regforge.naming.identifier as identifier_module
 import regforge.resolution.placeholder as placeholder_module
 from regforge.resolution import is_placeholder_name
 
@@ -32,7 +33,7 @@ def test_the_whole_name_must_match():
 
 
 def test_the_placeholder_module_knows_nothing_of_the_register_map():
-    source = inspect.getsource(placeholder_module)
+    source = inspect.getsource(placeholder_module) + inspect.getsource(identifier_module)
     assert "regforge" not in source
     for element in ("Field", "EnumSet", "EnumeratedValue", "Register", "Peripheral", "Device"):
         assert element not in source

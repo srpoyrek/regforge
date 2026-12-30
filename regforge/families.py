@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .ir import AlternateSet, Cluster, Device, Peripheral, Register
+from .naming import FamilyNaming, NameScope
 
 
 @dataclass
@@ -17,27 +19,7 @@ class Family:
     note: str | None = None
 
 
-def _chain_root(peripheral: Peripheral, by_name: dict[str, Peripheral]) -> Peripheral:
-    """The peripheral at the top of this one's ``derivedFrom`` chain."""
-    seen: set[str] = set()
-    current = peripheral
-    while current.derived_from is not None and current.derived_from in by_name:
-        if current.name in seen:  # cycle guard
-            break
-        seen.add(current.name)
-        current = by_name[current.derived_from]
-    return current
-
-
-def _family_key(peripheral: Peripheral, by_name: dict[str, Peripheral]) -> str:
-    """The family a peripheral belongs to: chain root's groupName, else its name."""
-    root = _chain_root(peripheral, by_name)
-    return root.group_name or root.name
-
-
-def family_name(source: Peripheral, fallback: str) -> str:
-    """An explicit headerStructName or expanded dimName takes priority over the fallback."""
-    return source.header_struct_name or fallback
+family_name = FamilyNaming.requested
 
 
 def _shape(dim) -> tuple[int, int] | None:
@@ -119,10 +101,12 @@ def first_divergence(left: tuple, right: tuple) -> str:
     return "layout"
 
 
-def cluster_type_names(clusters: list[Cluster]) -> tuple:
+def cluster_type_names(
+    clusters: list[Cluster], type_key: Callable[[str], str] = str.lower
+) -> tuple:
     """The requested nested C types in the same offset order as the layout signature."""
     return tuple(
-        ((c.header_struct_name or c.name).lower(), cluster_type_names(c.clusters))
+        (type_key(c.header_struct_name or c.name), cluster_type_names(c.clusters, type_key))
         for c in sorted(clusters, key=lambda c: c.address_offset)
     )
 
@@ -137,13 +121,13 @@ def _split_reason(left: Peripheral, right: Peripheral) -> tuple[str, str]:
     return "type name", "cluster type name"
 
 
-def group_families(device: Device) -> list[Family]:
+def group_families(device: Device, *, type_key: Callable[[str], str] = str.lower) -> list[Family]:
     """Group by root label, then split by layout and requested type names."""
     by_name = {peripheral.name: peripheral for peripheral in device.peripherals}
 
     groups: dict[str, list[Peripheral]] = {}
     for peripheral in device.peripherals:
-        groups.setdefault(_family_key(peripheral, by_name), []).append(peripheral)
+        groups.setdefault(FamilyNaming.key(peripheral, by_name), []).append(peripheral)
 
     families: list[Family] = []
     for key, members in groups.items():
@@ -152,7 +136,7 @@ def group_families(device: Device) -> list[Family]:
             signature = (
                 layout_signature(member),
                 member.header_struct_name or None,
-                cluster_type_names(member.clusters),
+                cluster_type_names(member.clusters, type_key),
             )
             buckets.setdefault(signature, []).append(member)
 
@@ -171,14 +155,7 @@ def group_families(device: Device) -> list[Family]:
         # A matching instance wins even when another member supplies its layout.
         subgroups = sorted(buckets.values(), key=len, reverse=True)
         sources = [next((m for m in g if m.derived_from is None), g[0]) for g in subgroups]
-        keeper = next(
-            (
-                i
-                for i, group in enumerate(subgroups)
-                if any(p.name.lower() == key.lower() for p in group)
-            ),
-            0,
-        )
+        keeper = FamilyNaming.keeper(subgroups, key)
         summary = " | ".join(",".join(m.name for m in group) for group in subgroups)
         kept = sources[keeper]
         for index, (group, source) in enumerate(zip(subgroups, sources)):
@@ -199,31 +176,19 @@ def group_families(device: Device) -> list[Family]:
                     note=member_note,
                 )
             )
-    return _uniquify(families)
+    return _uniquify(families, type_key)
 
 
-def _uniquify(families: list[Family]) -> list[Family]:
-    """Rename families that would emit the same type name.
-
-    Every family becomes one C typedef, so two families sharing a name is a
-    redefinition the compiler rejects -- and the build breaks in the user's
-    project, naming neither peripheral. Names are compared case-insensitively
-    because the writers lowercase them into the type spelling.
-
-    A collision falls back to the root instance's own name, then to a numeric
-    suffix, and the family records what happened so the header says why.
-    """
-    taken: set[str] = set()
+def _uniquify(families: list[Family], type_key: Callable[[str], str]) -> list[Family]:
+    """Resolve family conflicts once before allocating instance aliases."""
+    scope = NameScope(key=type_key)
     result: list[Family] = []
     for family in families:
         name = family.name
-        if name.lower() in taken:
+        if not scope.claim(name):
             candidate = family.type_source.name
-            if candidate.lower() in taken:
-                index = 2
-                while f"{name}_{index}".lower() in taken:
-                    index += 1
-                candidate = f"{name}_{index}"
+            if not scope.claim(candidate):
+                candidate = scope.allocate(name)
             note = f"renamed from {name}: another peripheral group already emits that type"
             family = Family(
                 name=candidate,
@@ -231,7 +196,5 @@ def _uniquify(families: list[Family]) -> list[Family]:
                 instances=family.instances,
                 note=f"{family.note}; {note}" if family.note else note,
             )
-            name = candidate
-        taken.add(name.lower())
         result.append(family)
     return result

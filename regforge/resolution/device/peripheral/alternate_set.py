@@ -4,11 +4,8 @@ from __future__ import annotations
 
 from regforge.finding import Finding, Severity
 from regforge.ir import Register
+from regforge.naming import DimNaming
 from regforge.resolution.base import Resolution
-
-#: How SVD spells a copy template and an array template inside a name.
-COPY = "%s"
-ARRAY = "[%s]"
 
 
 class AlternateSetResolution(Resolution):
@@ -53,16 +50,19 @@ class AlternateSetResolution(Resolution):
 
     def _matched(self, findings: list[Finding]) -> tuple[Register | None, bool]:
         """The candidate the name points at, and whether the rules already refused it."""
-        if ARRAY in self.wanted:
-            wanted = self.wanted.replace(ARRAY, "")
-            return next((c for c in self.candidates if c.name == wanted), None), False
-        if COPY in self.wanted:
-            return self._matched_copy(findings)
-        return next((c for c in self.candidates if c.name == self.wanted), None), False
+        matches = [
+            candidate
+            for candidate in self.candidates
+            if DimNaming.matches(candidate.name, self.wanted, expanded_from=candidate.expanded_from)
+        ]
+        if DimNaming.is_copy_template(self.wanted):
+            return self._matched_copy(matches, findings)
+        return next(iter(matches), None), False
 
-    def _matched_copy(self, findings: list[Finding]) -> tuple[Register | None, bool]:
-        """The copy of the same index, when the name is a ``%s`` template."""
-        copies = [c for c in self.candidates if c.expanded_from == self.wanted]
+    def _matched_copy(
+        self, copies: list[Register], findings: list[Finding]
+    ) -> tuple[Register | None, bool]:
+        """Choose the corresponding copy by index."""
         if not copies:
             return None, False
         if self.register.expanded_from is None:

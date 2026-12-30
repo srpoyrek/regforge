@@ -17,6 +17,7 @@ from regforge.writers.html.device.peripheral.register.field.field import FieldHt
 from regforge.writers.html.device.peripheral.register.protection import ProtectionHtml
 from regforge.writers.html.device.peripheral.register.reset import ResetHtml
 from regforge.writers.html.device.peripheral.register.side_effects import SideEffectsHtml
+from regforge.writers.html.naming import HtmlNaming
 from regforge.writers.html.wording import NO_VALUE, anchor, hex_, short
 
 
@@ -48,14 +49,14 @@ class RegisterHtml(ElementHtml):
             notes.append(self._protection.text(register.protection))
         own = self._dim.note(register, "units")
         array = " -- ".join(n for n in (placed.note, own) if n) or None
-        cluster, separator, _ = placed.path.rpartition(".")
+        path, display_name = HtmlNaming.register_label(placed.path, register)
         return self._fill(
             "register.html.j2",
             anchor=facts.target(register, peripheral.name, placed.path),
             parent=peripheral.name,
             parent_anchor=facts.target(peripheral, peripheral.name),
-            path=placed.path,
-            display_name=register.display_name,
+            path=path,
+            display_name=display_name,
             offset=hex_(placed.offset, facts.offset_digits),
             address=hex_(peripheral.base_address + placed.offset, facts.address_digits),
             size=NO_VALUE if register.size is None else f"{register.size} bits",
@@ -67,11 +68,14 @@ class RegisterHtml(ElementHtml):
             description=register.description,
             array_note=array,
             alternates=[
-                (facts.target(view, peripheral.name, cluster + separator + view.name), view.name)
+                (
+                    facts.target(view, peripheral.name, HtmlNaming.sibling(path, view.name)),
+                    view.name,
+                )
                 for view in placed.alternate_views
             ]
             or [
-                (anchor(peripheral.name, cluster + separator + name), name)
+                (anchor(peripheral.name, HtmlNaming.sibling(path, name)), name)
                 for name in placed.alternates
             ],
             notes=notes,

@@ -6,11 +6,16 @@ Add an input format or an output target and only those two links change;
 the rule below is unchanged.
 
 
-The enum and the NVIC helpers below are shown as C because that is the only
-writer today; the vector rules themselves are not C-specific.
+For `UART%s` with labels `A,B`, resolution assigns a fixed `WAKE` interrupt
+to `UARTA` only. A templated interrupt belongs to both copies. Naming turns
+`UART%s_IRQ` into `UARTA_IRQ` and `UARTB_IRQ`. The C writer adds its own
+identifier conventions when it emits the enum and NVIC helpers.
 
-Code: `regforge/interrupts.py`, `regforge/arch.py`, `regforge/resolve.py`.
-Tests: `tests/core/test_interrupts.py`,
+Code: `regforge/interrupts.py`, `regforge/arch.py`, `regforge/resolve.py`,
+`regforge/resolution/device/peripheral/interrupt.py`, `regforge/naming/device/peripheral/interrupt.py`.
+
+Tests: `tests/core/test_interrupts.py`, `tests/resolution/device/peripheral/test_interrupt_resolution.py`,
+`tests/naming/device/peripheral/test_interrupt.py`,
 `tests/check/test_derived_interrupts.py`, `tests/writers/c/test_interrupts.py`.
 
 ## Rule 1: interrupts are not inherited through [`derivedFrom`](../../formats/svd.md#peripheral)

@@ -1,75 +1,54 @@
-# regforge rules
+<a id="regforge-rules"></a>
 
-regforge reads [CMSIS-SVD](formats/svd.md) into a shared device model. The
-[HTML register reference](targets/html.md) and the [C header](targets/c.md)
-share the same resolved names, addresses and fields. Validation runs before
-either writer produces output.
+# Register map guide
 
-```
-    input format          rules            output target
-  ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
-  │ formats/svd  │──►│  naming      │──►│ targets/html │
-  │              │   │  families    │   │ targets/c    │
-  └──────────────┘   │  ...         │   └──────────────┘
-                     └──────────────┘
-```
+Read `DMA.CH.CTRL` from left to right. `DMA` is a peripheral, `CH` is a cluster
+inside it, and `CTRL` is a register in that cluster. A field names one or more
+bits in a register. Its enumerated values describe what the bit patterns mean.
 
-## Rules
+<a id="rules"></a>
 
-A rule page sits in the folder of the highest element it is about, the folder that element's
-class sits in under `regforge/ir/`, so the folders here are the folders of the code: a device
-holds peripherals, a peripheral holds clusters and registers, a register holds fields, and a
-field holds enumerated sets. The SVD reader, the resolution classes and the HTML writer, and
-their tests, are laid out in the same folders.
+## Naming rules
 
-| Element | Rule | Decides |
+| Question | Example | Read |
 |---|---|---|
-| Device | [structure.md](device/structure.md) | The order of blocks in a generated file |
-| | [defaults.md](device/defaults.md) | Inherited size, access, reset settings and field write constraints |
-| | [address-math.md](device/address-math.md) | Address units, bus width, member offsets |
-| | [access.md](device/access.md) | A field's access beyond its register's, a set beside an access that forbids it, how a misspelt value is read |
-| Peripheral | [naming.md](device/peripheral/naming.md) | Register prefixes and suffixes, type names |
-| | [families.md](device/peripheral/families.md) | Which peripherals share one type |
-| | [address-blocks.md](device/peripheral/address-blocks.md) | Declared footprint, size contract, padding |
-| | [interrupts.md](device/peripheral/interrupts.md) | Vectors, and what `derivedFrom` does not carry |
-| | [arrays.md](device/peripheral/arrays.md) | Repetition with `Dim`, the origin of each copy and how to group copies |
-| | [derived.md](device/peripheral/derived.md) | A register or an enumerated set that is another one: what `derivedFrom` copies |
-| | [alternates.md](device/peripheral/alternates.md) | How `alternateRegister` and `alternateGroup` determine the views in an `AlternateSet` |
-| Cluster | [clusters.md](device/peripheral/cluster/clusters.md) | Register blocks, nesting and repeated channels |
-| Register | [bits.md](device/peripheral/register/bits.md) | Which field owns a bit, and two claimants on one bit |
-| | [data-types.md](device/peripheral/register/data-types.md) | A data type of another width than its register |
-| | [side-effects.md](device/peripheral/register/side-effects.md) | Write constraints, access checks on read and write actions, and protection |
-| Field | [fields.md](device/peripheral/register/field/fields.md) | A field past the register's width, two fields on one bit, two fields with one name |
-| Enumerated set | [enums.md](device/peripheral/register/field/enum_set/enums.md) | An entry the field cannot hold, two entries on one number, a repeated name, two sets of one direction |
+| How is a hardware name chosen? | `RELOAD` inherits `WDT_` and becomes `WDT_RELOAD` | [Hardware names](device/peripheral/naming.md) |
+| Why do two peripherals share a type? | `PWMA` and `PWMB` both use `dc_pwm_t` | [Families and types](device/peripheral/families.md) |
+| Why do the labels look different in a header? | `PWMA.DT0` becomes `DC_PWMA_DT0` | [HTML and C conventions](device/peripheral/output-names.md) |
+
+## Subsystems
+
+| Hardware | What it describes | Pages |
+|---|---|---|
+| Device and CPU | Bus width, address units, processor and capabilities | [Device and CPU](device/device.md) |
+| Peripheral | A block at a base address and the events it raises | [Address blocks](device/peripheral/address-blocks.md), [interrupts](device/peripheral/interrupts.md) |
+| Cluster | A set of registers or nested clusters, such as a DMA channel | [Clusters](device/peripheral/cluster/clusters.md) |
+| Register | A word with a width, storage type and read or write behavior | [Bits](device/peripheral/register/bits.md), [data types](device/peripheral/register/data-types.md), [side effects and write constraints](device/peripheral/register/side-effects.md) |
+| Field | Named bits and the values they represent | [Fields](device/peripheral/register/field/fields.md), [enumerated values](device/peripheral/register/field/enum_set/enums.md) |
+
+## Concepts
+
+| If the source says… | Meaning | Read |
+|---|---|---|
+| `PWM%s` with `dim=2` and labels `A,B` | Create two instances. `DimOrigin` records where each came from. `ArrayGroup` shows them together. | [Arrays and copies](device/peripheral/arrays.md#copies-and-views) |
+| `DT0` and `DTR0` share offset `0x20` | Two ways to interpret the same location | [Alternate views](device/peripheral/alternates.md) |
+| `derivedFrom="UART0"` | Reuse a declaration and apply local overrides | [Inheritance](device/peripheral/derived.md) |
+| The register omits its size | Look up the enclosing hardware for a default | [Defaults](device/defaults.md) |
+| A read-only register contains a writable field | Check whether the field can be written | [Access](device/access.md) |
+| The register offset is `4` | Convert address units to bytes using the device settings | [Address math](device/address-math.md) |
 
 ## Input formats
 
-| Format | Page |
-|---|---|
-| CMSIS-SVD | [formats/svd.md](formats/svd.md) |
+[CMSIS-SVD](formats/svd.md) lists the XML elements regforge reads and the defaults it uses.
 
 ## Output targets
 
-| Target | Page |
-|---|---|
-| HTML | [Browse the DemoMCU register reference](targets/html.md) |
-| C | [targets/c.md](targets/c.md) |
+- [HTML](targets/html.md) includes the DemoMCU preview and source file.
+- [C](targets/c.md) covers typedefs, layout assertions and macros. See also [header structure](device/structure.md).
 
 ## Findings
 
-A check reports either a warning or an error. Checks belong to the rules, not to
-a format or a target: they read the model, so they run whatever the pair is.
-
-| Severity | Used for |
-|---|---|
-| `WARNING` | The source may be wrong, or regforge cannot verify it |
-| `ERROR` | The source contradicts itself; no hardware could match it |
-
-Example of each:
-
-- `WARNING`: a register is wider than the bus. This can be a multi-access
-  register or a mistake, so a person decides.
-- `ERROR`: the bus is narrower than one address unit. This cannot be built.
-
-Checks live in `regforge/check.py`. Adding a function to the `ALL_CHECKS` tuple
-is all the wiring needed; the CLI picks it up from there.
+A warning means a declaration needs review. For example, a register wider than
+the bus may require multiple transfers. An error means declarations conflict,
+such as two fields claiming the same bit. Check the terminal even when the
+[HTML reference](targets/html.md) opens.

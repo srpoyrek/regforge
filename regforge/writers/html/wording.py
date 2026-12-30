@@ -8,6 +8,8 @@ no element.
 
 from __future__ import annotations
 
+from regforge.writers.html.naming import HtmlNaming
+
 NO_VALUE = "–"
 
 #: Bits one hexadecimal digit stands for.
@@ -32,9 +34,7 @@ def yes_no(value: bool) -> str:
     return "yes" if value else "no"
 
 
-def anchor(*parts: str) -> str:
-    """An HTML id built from ``parts``."""
-    return ".".join(parts).replace(" ", "_")
+anchor = HtmlNaming.anchor
 
 
 def short(text: str | None, limit: int = SUMMARY_LIMIT) -> str:

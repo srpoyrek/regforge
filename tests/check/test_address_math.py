@@ -114,14 +114,15 @@ def test_cluster_registers_are_checked_at_their_absolute_offset():
     assert any("DMA.CH.CTRL" in f.message and "misaligned" in f.message for f in findings)
 
 
-def test_unpacked_array_warns_and_names_the_members():
+def test_unpacked_array_warns_about_padding_in_address_units():
     findings = check_address_math(
         _with_register(name="CH", address_offset=0x0, size=32, dim=Dim(4, 8, array=True))
     )
     warnings = [f.message for f in findings if f.severity is Severity.WARNING]
-    assert any(
-        "P.CH[4]: array stride 8" in m and "CH0..CH3" in m and "CH(ch_index)" in m for m in warnings
-    )
+    assert warnings == [
+        "P.CH[4]: array stride 8 address unit(s) != element size 4 -- "
+        "4 address unit(s) of padding between consecutive elements"
+    ]
     assert not _errors(findings)
 
 

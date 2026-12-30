@@ -26,6 +26,7 @@ from .layout import (
     union_naming,
     units_to_bytes,
 )
+from .naming import Identifier, NameScope
 from .resolution import collect
 
 #: One past the last address the C writer's ``UL`` literals can hold. regforge
@@ -177,11 +178,9 @@ def check_address_math(device: Device) -> list[Finding]:
                         Finding(
                             Severity.WARNING,
                             f"{name}[{count}]: array stride {stride} address unit(s) != "
-                            f"element size {units_per_register} -- emitted as separate "
-                            f"members {register.name}0..{register.name}{count - 1} with "
-                            f"padding between; the {register.name}({register.name.lower()}_index) "
-                            "macro still steps "
-                            "by the stride",
+                            f"element size {units_per_register} -- "
+                            f"{stride - units_per_register} address unit(s) of padding "
+                            "between consecutive elements",
                         )
                     )
         # regforge assumes 32-bit addresses: a peripheral reaching past them is a
@@ -600,27 +599,28 @@ def check_names(device: Device) -> list[Finding]:
     findings: list[Finding] = []
 
     def check(parent: Device | Peripheral | Cluster, path: str) -> None:
-        seen: dict[str, int] = {}
         members: list[Peripheral | Register | Cluster]
         if isinstance(parent, Device):
             members = list(parent.peripherals)
+            unit = "base addresses"
         else:
             members = [*parent.registers, *parent.clusters]
-        for member in members:
-            position = (
-                member.base_address if isinstance(member, Peripheral) else member.address_offset
+            unit = "offsets"
+        locations = (
+            (
+                member.name,
+                member.base_address if isinstance(member, Peripheral) else member.address_offset,
             )
-            if member.name in seen:
-                unit = "base addresses" if isinstance(parent, Device) else "offsets"
-                findings.append(
-                    Finding(
-                        Severity.ERROR,
-                        f"{path}.{member.name}: duplicate name at {unit} "
-                        f"{seen[member.name]:#x} and {position:#x}",
-                    )
+            for member in members
+        )
+        for name, first, position in NameScope.duplicates(locations):
+            findings.append(
+                Finding(
+                    Severity.ERROR,
+                    f"{Identifier((path, name))}: duplicate name at {unit} "
+                    f"{first:#x} and {position:#x}",
                 )
-            else:
-                seen[member.name] = position
+            )
 
     check(device, device.name)
     for peripheral in device.peripherals:

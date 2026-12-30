@@ -5,8 +5,8 @@ from __future__ import annotations
 from regforge.finding import Finding, Severity
 from regforge.ir import EnumeratedValue
 from regforge.ir.device.peripheral.register.field.enum_set.enum_set import MAX_LISTED_BITS
+from regforge.naming import EnumeratedValueNaming
 from regforge.resolution.collision import CollisionResolution
-from regforge.resolution.placeholder import is_placeholder_name
 
 
 def _runs(numbers: list[int]) -> list[tuple[int, int]]:
@@ -85,4 +85,4 @@ class EnumeratedValueResolution(CollisionResolution):
 
     def is_placeholder(self) -> bool:
         """Whether the entry's name only marks an unused number, as ``Reserved`` does."""
-        return is_placeholder_name(self.entry.name)
+        return EnumeratedValueNaming.key(self.entry.name) is None

@@ -2,15 +2,10 @@
 
 from __future__ import annotations
 
-import re
-
 from regforge.finding import Finding, Severity
 from regforge.ir import Dim
+from regforge.naming import DimNaming
 from regforge.resolution.base import Resolution
-
-_COPY = "%s"
-_ARRAY = "[%s]"
-_IDENTIFIER_TAIL = re.compile(r"[A-Za-z0-9_]+")
 
 
 class DimResolution(Resolution):
@@ -21,7 +16,10 @@ class DimResolution(Resolution):
         self.where = where
         self.pattern = name
         self.keep_array = (
-            _ARRAY in name and not peripheral and dim.increment is not None and dim.length > 0
+            DimNaming.is_array(name)
+            and not peripheral
+            and dim.increment is not None
+            and dim.length > 0
         )
         self._findings: list[Finding] = []
         self.labels = self._plan()
@@ -40,7 +38,7 @@ class DimResolution(Resolution):
             self._report(Severity.WARNING, "<dim> 0 declares nothing -- dropped")
             return []
         if dim.increment is None:
-            bare = self.pattern.replace(_ARRAY, "").replace(_COPY, "")
+            bare = DimNaming.bare(self.pattern)
             self._report(
                 Severity.ERROR,
                 f"<dim> {dim.length} without <dimIncrement> -- the copies' addresses "
@@ -60,15 +58,16 @@ class DimResolution(Resolution):
                     "by the language, not by labels",
                 )
             return None
-        if _ARRAY in self.pattern:
+        if DimNaming.is_array(self.pattern):
             self._report(
                 Severity.WARNING,
                 f"a peripheral is an instance, not an array -- emitted as {dim.length} "
                 "separately named instances",
             )
-            self.pattern = self.pattern.replace(_ARRAY, _COPY)
         labels = self.effective_labels(dim, self.where, self._findings)
-        self.pattern = self._pattern(labels)
+        pattern = DimNaming.copy_pattern(self.pattern)
+        self._check_pattern(pattern, labels)
+        self.pattern = pattern
         return labels
 
     def _check_indices(self) -> None:
@@ -116,8 +115,8 @@ class DimResolution(Resolution):
             )
             labels = labels[: dim.length] + [str(i) for i in range(len(labels), dim.length)]
         for position, label in enumerate(labels):
-            if not _IDENTIFIER_TAIL.fullmatch(label):
-                cleaned = re.sub(r"[^A-Za-z0-9_]", "_", label).strip("_") or str(position)
+            if not DimNaming.valid_label(label):
+                cleaned = DimNaming.clean_label(label, position)
                 findings.append(
                     Finding(
                         Severity.WARNING,
@@ -137,25 +136,21 @@ class DimResolution(Resolution):
             labels = [str(i) for i in range(dim.length)]
         return labels
 
-    def _pattern(self, labels: list[str]) -> str:
-        """Add a missing placeholder and warn when one name contains several."""
-        name, where, findings = self.pattern, self.where, self._findings
-        if _COPY not in name:
-            findings.append(
-                Finding(
-                    Severity.WARNING,
-                    f"{where}: <dim> on a name without a %s placeholder -- copies are named "
-                    f"{name}{labels[0]}..{name}{labels[-1]} (index appended) so the header "
-                    "compiles; put %s in the name to choose where it goes",
-                )
+    def _check_pattern(self, pattern: str, labels: list[str]) -> None:
+        """Explain how a missing or repeated placeholder affects the copy names."""
+        count = self.pattern.count(DimNaming.COPY)
+        if not count:
+            first = DimNaming.expand(pattern, labels[0])
+            last = DimNaming.expand(pattern, labels[-1])
+            self._report(
+                Severity.WARNING,
+                "<dim> on a name without a %s placeholder -- copies are named "
+                f"{first}..{last} (index appended); put %s in the name to choose where it goes",
             )
-            return name + _COPY
-        if name.count(_COPY) > 1:
-            findings.append(
-                Finding(
-                    Severity.WARNING,
-                    f"{where}: name has {name.count(_COPY)} %s placeholders (the spec allows one) "
-                    f"-- every occurrence takes the same label ({name.replace(_COPY, labels[0])})",
-                )
+        elif count > 1:
+            example = DimNaming.expand(pattern, labels[0])
+            self._report(
+                Severity.WARNING,
+                f"name has {count} %s placeholders (the spec allows one) "
+                f"-- every occurrence takes the same label ({example})",
             )
-        return name

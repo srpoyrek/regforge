@@ -1,17 +1,19 @@
 # regforge
 
-Converts a register description in one format into source code or documentation.
-Today that is CMSIS-SVD in, and a C header or an HTML register reference out.
+Generate a register reference or a C header from a [CMSIS-SVD file](rules/formats/svd.md).
+
+[Open the DemoMCU reference](rules/targets/html.md) to explore a real output file.
+The [C header](rules/targets/c.md) shows the same registers as types and macros.
 
 ## Where to start
 
-- **[Rules](rules/README.md)** — every decision regforge makes about the
-  output, with input, output, and corner cases for each.
-- **[CMSIS-SVD](rules/formats/svd.md)** — what is read from the file, and what
-  is not.
-- **[HTML register reference](rules/targets/html.md)** — explore the generated
-  DemoMCU reference in your browser and download its SVD.
-- **[C header](rules/targets/c.md)** — see the generated types and macros.
+| Section | Find an answer |
+|---|---|
+| [Naming rules](rules/device/peripheral/naming.md) | How does `PWM%s` become `PWMA` and `PWMB`? |
+| [Subsystems](rules/README.md#subsystems) | Where does `CTRL` sit inside a DMA channel? |
+| [Concepts](rules/README.md#concepts) | How do copies, alternate views and inheritance differ? |
+
+The [register map guide](rules/README.md) links each topic to its examples and checks.
 
 ## Install and run
 

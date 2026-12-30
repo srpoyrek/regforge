@@ -193,3 +193,41 @@ def test_generated_view_names_respect_all_declared_names_before_affixing():
     assert not resolve_alternates(device)
     apply_name_affixes(device)
     assert _sets(device) == [("P_DR", "P_DR_Cal_3"), ("P_DR_Cal",), ("P_DR_CAL_2",)]
+
+
+def test_generated_names_reserve_sibling_clusters_and_remain_local():
+    from regforge.check import check_names
+
+    def pair():
+        return [Register("DR", 0, size=32), Register("DR", 0, size=32, alternate_group="Cal")]
+
+    inner = Cluster("CH", 8, registers=pair())
+    device = _device(*pair(), clusters=[Cluster("DR_Cal", 4), inner])
+    assert not resolve_alternates(device)
+    assert _sets(device) == [("DR", "DR_Cal_2")]
+    assert inner.alternate_sets[0].names == ("DR", "DR_Cal")
+    assert not check_names(device)
+
+
+def test_nested_views_reserve_affixed_names_before_the_suffix_is_applied():
+    from regforge.check import check_names
+    from regforge.resolve import apply_name_affixes
+
+    inner = Cluster(
+        "CH",
+        0,
+        registers=[
+            Register("DR", 0),
+            Register("DR", 0, alternate_group="Cal"),
+            Register("DR_Cal", 4),
+        ],
+        clusters=[Cluster("P_DR_CAL_2_REG", 8)],
+    )
+    device = _device(clusters=[inner])
+    device.peripherals[0].prepend_to_name = "P_"
+    device.peripherals[0].append_to_name = "_REG"
+    assert not resolve_alternates(device)
+    assert inner.alternate_sets[0].names == ("DR", "DR_Cal_3")
+    apply_name_affixes(device)
+    assert inner.alternate_sets[0].names == ("P_DR_REG", "P_DR_Cal_3_REG")
+    assert not check_names(device)

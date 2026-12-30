@@ -5,6 +5,7 @@ from __future__ import annotations
 from markupsafe import Markup
 
 from regforge.ir import EnumSet
+from regforge.naming import EnumSetNaming
 from regforge.writers.html.context import ElementHtml, RenderContext
 from regforge.writers.html.device.peripheral.register.field.enum_set.enumerated_value import (
     EnumValueHtml,
@@ -28,6 +29,6 @@ class EnumSetHtml(ElementHtml):
         return self._fill(
             "enum_set.html.j2",
             label=label,
-            name=enum_set.name or enum_set.header_enum_name,
+            name=EnumSetNaming.requested(enum_set),
             values=[self._value.render(v, bit_width) for v in enum_set.values],
         )

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from regforge.ir.device.peripheral.registers_of import RegistersOf
+from regforge.naming import RegisterNaming
 
 if TYPE_CHECKING:
     from regforge.ir import Access, AlternateSet, Dim, DimOrigin, Protection
@@ -74,7 +75,7 @@ class Cluster:
     def affix_register_names(self, before: str, after: str) -> None:
         """Wrap every register name here and in the clusters inside, leaving cluster names be."""
         for register in self.registers:
-            register.name = f"{before}{register.name}{after}"
+            register.name = RegisterNaming.affix(register.name, before, after)
         for cluster in self.clusters:
             cluster.affix_register_names(before, after)
 

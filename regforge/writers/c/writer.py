@@ -1,17 +1,4 @@
-"""C writer.
-
-Renders the intermediate representation into a C header of CMSIS-style
-preprocessor definitions: a base-address macro per peripheral, one named
-constant per member offset, stride and count, a volatile pointer accessor per
-register built from those constants, position and mask macros per field, and
-a constant per enumerated value. A cluster becomes a nested struct type; an
-array (a register, cluster or field that kept its ``dim``) becomes one array
-member with indexed accessor macros.
-
-The output style lives in an editable Jinja2 template
-(``templates/c/header.h.j2``); this module only supplies the data and the
-formatting helpers the template needs.
-"""
+"""Render a resolved device as a C register header."""
 
 from __future__ import annotations
 
@@ -20,10 +7,10 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 
-from ..arch import NVIC_REGISTER_BANKS, is_cortex_m
-from ..families import Family, cluster_signature, cluster_type_names, group_families
-from ..interrupts import all_interrupts, shared_vectors
-from ..ir import (
+from ...arch import NVIC_REGISTER_BANKS, is_cortex_m
+from ...families import cluster_signature, cluster_type_names
+from ...interrupts import all_interrupts, shared_vectors
+from ...ir import (
     Access,
     AlternateSet,
     Cluster,
@@ -33,7 +20,7 @@ from ..ir import (
     Register,
     walk_clusters,
 )
-from ..layout import (
+from ...layout import (
     BITS_PER_BYTE,
     LayoutEntry,
     LayoutError,
@@ -42,10 +29,13 @@ from ..layout import (
     registers_end,
     units_to_bytes,
 )
-from ..provenance import Provenance
-from .base import EmitError, Writer
+from ...naming import Identifier, NameScope
+from ...provenance import Provenance
+from ..base import EmitError, Writer
+from .convention import CConvention
+from .naming import CNaming
 
-_TEMPLATE_DIR = Path(__file__).parent / "templates" / "c"
+_TEMPLATE_DIR = Path(__file__).parent.parent / "templates" / "c"
 
 # --- C emitter constants ---
 #: Mask and hex-digit width for formatting 32-bit register values.
@@ -63,7 +53,6 @@ _MAX_INLINE_DESC = 40
 #: Fallback element width, in bits, for a buffer window the bus width cannot
 #: tile evenly. Bytes divide any window and are always representable.
 _BUFFER_FALLBACK_BITS = 8
-#: Macro parameter names for array indices, outermost array first.
 
 
 def _hex32(value: int) -> str:
@@ -95,26 +84,6 @@ def _member_type(register: Register) -> str:
     const = "const " if register.access == Access.READ_ONLY else ""
     assert register.size is not None  # size is resolved (and validated) before emission
     return f"volatile {const}{_C_TYPE[register.size]}"
-
-
-def _type_aliases(family: Family, taken: set[str]) -> list[Peripheral]:
-    """Reserve each available alias as it is assigned, including within one family."""
-    aliases = []
-    for instance in family.instances:
-        name = instance.name.lower()
-        if name != family.name.lower() and name not in taken:
-            aliases.append(instance)
-            taken.add(name)
-    return aliases
-
-
-def _alias_map(families: list[Family]) -> dict[int, list[Peripheral]]:
-    """Per-family alias lists, resolved against every type name the header emits."""
-    taken = {family.name.lower() for family in families}
-    aliases: dict[int, list[Peripheral]] = {}
-    for family in families:
-        aliases[id(family)] = _type_aliases(family, taken)
-    return aliases
 
 
 def _buffer_element_bits(window_bytes: int, bus_width: int) -> int:
@@ -167,13 +136,17 @@ def _array_suffix(dim: Dim | None) -> str:
     return f"[{dim.length}]" if dim is not None else ""
 
 
-def _count_suffix(spf: str, member: str, count: int) -> str:
+def _count_suffix(naming: CNaming, spf: str, member: str, count: int) -> str:
     """``[<SPF>_<MEMBER>_COUNT]`` for a packed array slot, nothing for a single member."""
-    return f"[{spf}_{member.upper()}_COUNT]" if count > 1 else ""
+    return f"[{naming.macro(spf, member)}_COUNT]" if count > 1 else ""
 
 
 def _c_layout(
-    entries: list[LayoutEntry], cluster_names: dict[int, str], bus_width: int, spf: str
+    naming: CNaming,
+    entries: list[LayoutEntry],
+    cluster_names: dict[int, str],
+    bus_width: int,
+    spf: str,
 ) -> list[dict]:
     """Render layout slots into the C struct members the template needs.
 
@@ -184,13 +157,10 @@ def _c_layout(
     type ``spf`` names -- ``_COUNT`` for arrays and buffer windows, ``_SIZE``
     for padding -- so the struct carries no literal number.
     """
-    used: set[str] = set()
+    used = NameScope()
 
     def claim(name: str) -> str:
-        if name in used:
-            raise EmitError(f"{spf}: duplicate C member {name}")
-        used.add(name)
-        return name
+        return naming.member(used, spf, name)
 
     entries_out: list[dict] = []
     pad_index = 0
@@ -203,7 +173,7 @@ def _c_layout(
                 {
                     "offset": slot.offset,
                     "type": f"volatile {_C_TYPE[bits]}",
-                    "field": f"{name}[{spf}_{name}_COUNT];",
+                    "field": f"{name}[{naming.macro(spf, name)}_COUNT];",
                     "desc": "(buffer)",
                     "member": name,
                     "elements": 1,
@@ -219,7 +189,7 @@ def _c_layout(
                 {
                     "offset": slot.offset,
                     "type": "uint8_t",
-                    "field": f"{name}[{spf}_{name}_SIZE];",
+                    "field": f"{name}[{naming.macro(spf, name)}_SIZE];",
                     "desc": "(reserved)",
                     "member": None,
                     "elements": 1,
@@ -232,7 +202,7 @@ def _c_layout(
         elif slot.views:
             union = slot.union or ""
             member = claim(slot.name or union)
-            suffix = _count_suffix(spf, union, slot.count)
+            suffix = _count_suffix(naming, spf, union, slot.count)
             views = [
                 {
                     "type": _member_type(view),
@@ -274,11 +244,12 @@ def _c_layout(
         elif slot.cluster is not None:
             cluster = slot.cluster
             claim(cluster.name)
+            suffix = _count_suffix(naming, spf, cluster.name, slot.count)
             entries_out.append(
                 {
                     "offset": slot.offset,
                     "type": cluster_names[id(cluster)],
-                    "field": f"{cluster.name}{_count_suffix(spf, cluster.name, slot.count)};",
+                    "field": f"{cluster.name}{suffix};",
                     "desc": _short_desc(cluster.description),
                     "member": cluster.name,
                     "cluster": True,  # its element size is asserted on the type
@@ -296,7 +267,7 @@ def _c_layout(
                 {
                     "offset": slot.offset,
                     "type": _member_type(register),
-                    "field": f"{name}{_count_suffix(spf, register.name, slot.count)};",
+                    "field": f"{name}{_count_suffix(naming, spf, register.name, slot.count)};",
                     "desc": _short_desc(register.description),
                     "member": name,
                     "elements": slot.count,
@@ -308,27 +279,13 @@ def _c_layout(
     return entries_out
 
 
-def _unique_type_name(candidates: list[str], taken: set[str]) -> str:
-    """The first candidate not yet emitted, else the first with a numeric suffix."""
-    for candidate in candidates:
-        if candidate not in taken:
-            taken.add(candidate)
-            return candidate
-    base = candidates[0][: -len("_t")]
-    index = 2
-    while f"{base}_{index}_t" in taken:
-        index += 1
-    name = f"{base}_{index}_t"
-    taken.add(name)
-    return name
-
-
 def _cluster_types(
+    naming: CNaming,
     entries: list[LayoutEntry],
     label: str,
     tag_prefix: str,
     type_base: str,
-    taken: set[str],
+    taken: NameScope,
     cluster_names: dict[int, str],
     cluster_tags: dict[int, str],
     shared: dict[tuple, tuple[str, str]],
@@ -354,24 +311,22 @@ def _cluster_types(
             continue
         wanted = cluster.header_struct_name or cluster.name
         key = (
-            f"{type_base}_{wanted.lower()}",
+            naming.cluster_base(type_base, wanted),
             cluster_signature(cluster)[2:],
-            cluster_type_names(cluster.clusters),
+            cluster_type_names(cluster.clusters, naming.style.type_stem),
         )
         if key in shared:
             cluster_names[id(cluster)], cluster_tags[id(cluster)] = shared[key]
             continue
-        candidates = [f"{type_base}_{wanted.lower()}_t"]
-        if wanted.lower() != cluster.name.lower():
-            candidates.append(f"{type_base}_{cluster.name.lower()}_t")
-        type_name = _unique_type_name(candidates, taken)
-        inner_base = type_name[: -len("_t")]
-        inner_tag = f"{tag_prefix}{inner_base[len(type_base):].upper()}"
+        inner_base = naming.cluster(taken, type_base, wanted, cluster.name)
+        type_name = naming.style.typedef(inner_base)
+        inner_tag = tag_prefix + naming.style.macro(inner_base[len(type_base) :])
         inner_label = f"{label}.{wanted}"
         shared[key] = (type_name, inner_tag)
         cluster_names[id(cluster)] = type_name
         cluster_tags[id(cluster)] = inner_tag
         types += _cluster_types(
+            naming,
             slot.members,
             inner_label,
             inner_tag,
@@ -386,10 +341,10 @@ def _cluster_types(
             {
                 "tname": type_name,
                 "spf": inner_tag,
-                "own": f"{tag_prefix}_{cluster.name.upper()}",
+                "own": naming.macro(tag_prefix, cluster.name),
                 "label": inner_label,
                 "desc": cluster.description,
-                "members": _c_layout(slot.members, cluster_names, bus_width, inner_tag),
+                "members": _c_layout(naming, slot.members, cluster_names, bus_width, inner_tag),
                 "element_bytes": slot.element_bytes,
                 "count": cluster.dim.length if cluster.dim is not None else None,
             }
@@ -398,6 +353,7 @@ def _cluster_types(
 
 
 def _constants(
+    naming: CNaming,
     spf: str,
     entries: list[LayoutEntry],
     address_unit_bits: int,
@@ -422,14 +378,14 @@ def _constants(
     seen_unions: set[str] = set()
     for slot in entries:
         if slot.buffer:
-            stem = f"{spf}_BUFFER{buffer_index}"
+            stem = naming.macro(spf, f"BUFFER{buffer_index}")
             bits = _buffer_element_bits(slot.gap_bytes, bus_width)
             count = slot.gap_bytes // (bits // BITS_PER_BYTE)
             constants.append({"name": f"{stem}_OFFSET", "value": f"{_hex32(slot.offset)}UL"})
             constants.append({"name": f"{stem}_COUNT", "value": f"{count}U"})
             buffer_index += 1
         elif slot.is_reserved:
-            stem = f"{spf}_RESERVED{pad_index}"
+            stem = naming.macro(spf, f"RESERVED{pad_index}")
             constants.append({"name": f"{stem}_SIZE", "value": f"{_hex32(slot.gap_bytes)}UL"})
             pad_index += 1
         elif slot.views:
@@ -437,7 +393,7 @@ def _constants(
             if union in seen_unions:
                 continue  # an unpacked union array is several slots but one set
             seen_unions.add(union)
-            stem = f"{spf}_{union.upper()}"
+            stem = naming.macro(spf, union)
             primary = slot.views[0]
             offset = units_to_bytes(primary.address_offset, address_unit_bits)
             constants.append({"name": f"{stem}_OFFSET", "value": f"{_hex32(offset)}UL"})
@@ -454,7 +410,7 @@ def _constants(
             if id(register) in seen:
                 continue  # an unpacked array is several slots but one set of constants
             seen.add(id(register))
-            stem = f"{spf}_{register.name.upper()}"
+            stem = naming.macro(spf, register.name)
             offset = units_to_bytes(register.address_offset, address_unit_bits)
             constants.append({"name": f"{stem}_OFFSET", "value": f"{_hex32(offset)}UL"})
             if register.dim is not None:
@@ -463,7 +419,7 @@ def _constants(
                 constants.append({"name": f"{stem}_COUNT", "value": f"{register.dim.length}U"})
         elif slot.cluster is not None:
             cluster = slot.cluster
-            own = f"{spf}_{cluster.name.upper()}"
+            own = naming.macro(spf, cluster.name)
             constants.append({"name": f"{own}_OFFSET", "value": f"{_hex32(slot.offset)}UL"})
             if cluster.dim is not None:
                 constants.append(
@@ -478,25 +434,15 @@ def _constants(
             if type_stem not in emitted:
                 emitted.add(type_stem)
                 constants += _constants(
-                    type_stem, slot.members, address_unit_bits, bus_width, cluster_tags, emitted
+                    naming,
+                    type_stem,
+                    slot.members,
+                    address_unit_bits,
+                    bus_width,
+                    cluster_tags,
+                    emitted,
                 )
     return constants
-
-
-def _index_name(array: str, used: list[str]) -> str:
-    """The macro parameter that indexes the array ``array``: ``ch_index``, unique per macro.
-
-    Named after the array so a call site reads against what it steps through;
-    a second array of the same name on one path gets ``ch2_index``.
-    """
-    base = array.lower()
-    candidate = f"{base}_index"
-    suffix = 2
-    while candidate in used:
-        candidate = f"{base}{suffix}_index"
-        suffix += 1
-    used.append(candidate)
-    return candidate
 
 
 def _unpacked_registers(entries: list[LayoutEntry]) -> set[int]:
@@ -522,6 +468,7 @@ def _union_views(entries: list[LayoutEntry]) -> dict[int, tuple[str, str]]:
 
 
 def _accessors(
+    naming: CNaming,
     peripheral: Peripheral,
     spf: str,
     cluster_tags: dict[int, str],
@@ -556,7 +503,7 @@ def _accessors(
 
     def visit(
         register: Register,
-        names: list[str],
+        names: Identifier,
         labels: list[str],
         params: list[str],
         path: list[str],
@@ -568,17 +515,17 @@ def _accessors(
         view = unions.get(id(register))
         if view is not None:
             member = view[0]  # the union member, indexed like an array register
-        stem = f"{type_stem}_{member.upper()}"
+        stem = naming.macro(type_stem, member)
         terms = [*terms, f"{stem}_OFFSET"]
         if register.dim is not None:
-            index = _index_name(member, params)
+            index = naming.index(member, params)
             terms.append(f"({index}) * {stem}_STRIDE")
             member = f"{member}[({index})]"
         if view is not None:
             member = f"{member}.{view[1]}"
         result.append(
             {
-                "name": "_".join([*names, register.name]),
+                "name": names.child(register.name),
                 "label": ".".join([*labels, register.name + _array_suffix(register.dim)]),
                 "params": f"({', '.join(params)})" if params else "",
                 "path": ".".join([*path, member]),
@@ -592,7 +539,7 @@ def _accessors(
 
     def walk(
         clusters: list[Cluster],
-        names: list[str],
+        names: Identifier,
         labels: list[str],
         params: list[str],
         path: list[str],
@@ -600,16 +547,16 @@ def _accessors(
         type_stem: str,
     ) -> None:
         for cluster in clusters:
-            own = f"{type_stem}_{cluster.name.upper()}"
+            own = naming.macro(type_stem, cluster.name)
             inner_params = list(params)
             inner_terms = [*terms, f"{own}_OFFSET"]
             member = cluster.name
             if cluster.dim is not None:
-                index = _index_name(cluster.name, inner_params)
+                index = naming.index(cluster.name, inner_params)
                 inner_terms.append(f"({index}) * {own}_STRIDE")
                 member = f"{cluster.name}[({index})]"
             inner_type = cluster_tags[id(cluster)]
-            inner_names = [*names, cluster.name]
+            inner_names = names.child(cluster.name)
             inner_labels = [*labels, cluster.name + _array_suffix(cluster.dim)]
             inner_path = [*path, member]
             for register in cluster.registers:
@@ -633,8 +580,8 @@ def _accessors(
             )
 
     for register in peripheral.registers:
-        visit(register, [], [], [], [], [], spf)
-    walk(peripheral.clusters, [], [], [], [], [], spf)
+        visit(register, Identifier(), [], [], [], [], spf)
+    walk(peripheral.clusters, Identifier(), [], [], [], [], spf)
     return result
 
 
@@ -646,47 +593,31 @@ def _array_indices(peripheral: Peripheral) -> list[dict]:
     """
     result: list[dict] = []
 
-    def note(dim: Dim | None, names: list[str], labels: list[str]) -> None:
+    def note(dim: Dim | None, names: Identifier, labels: list[str]) -> None:
         if dim is not None and dim.array and dim.array_index:
-            result.append(
-                {"name": "_".join(names), "label": ".".join(labels), "names": dim.array_index}
-            )
+            result.append({"name": names, "label": ".".join(labels), "names": dim.array_index})
 
-    def walk(clusters: list[Cluster], names: list[str], labels: list[str]) -> None:
+    def walk(clusters: list[Cluster], names: Identifier, labels: list[str]) -> None:
         for cluster in clusters:
-            inner_names = [*names, cluster.name]
+            inner_names = names.child(cluster.name)
             inner_labels = [*labels, cluster.name + _array_suffix(cluster.dim)]
             note(cluster.dim, inner_names, inner_labels)
             for register in cluster.registers:
                 note(
                     register.dim,
-                    [*inner_names, register.name],
+                    inner_names.child(register.name),
                     [*inner_labels, register.name + _array_suffix(register.dim)],
                 )
             walk(cluster.clusters, inner_names, inner_labels)
 
     for register in peripheral.registers:
-        note(register.dim, [register.name], [register.name + _array_suffix(register.dim)])
-    walk(peripheral.clusters, [], [])
+        note(
+            register.dim,
+            Identifier((register.name,)),
+            [register.name + _array_suffix(register.dim)],
+        )
+    walk(peripheral.clusters, Identifier(), [])
     return result
-
-
-def _check_accessors(prefix: str, families: list[Family], accessors: dict[int, list[dict]]) -> None:
-    """Reject ambiguous instance and register macros after folding case and joining paths."""
-    owners: dict[str, str] = {}
-
-    def claim(symbol: str, path: str) -> None:
-        if symbol in owners:
-            raise EmitError(f"{path}: C macro {symbol} already names {owners[symbol]}")
-        owners[symbol] = path
-
-    for family in families:
-        for instance in family.instances:
-            stem = prefix + instance.name.upper()
-            claim(stem, instance.name)
-            claim(stem + "_BASE", f"the base address of {instance.name}")
-            for item in accessors[id(family)]:
-                claim(f"{stem}_{item['name'].upper()}", f"{instance.name}.{item['label']}")
 
 
 class CWriter(Writer):
@@ -696,7 +627,8 @@ class CWriter(Writer):
     file_extension = ".h"
     language = "C"
 
-    def __init__(self) -> None:
+    def __init__(self, convention: CConvention | None = None) -> None:
+        self._convention = convention if convention is not None else CConvention()
         self._env = Environment(
             loader=FileSystemLoader(str(_TEMPLATE_DIR)),
             trim_blocks=True,
@@ -755,16 +687,10 @@ class CWriter(Writer):
                     "this writer's literals can hold"
                 )
 
-        prefix = device.header_prefix or ""
-        families = group_families(device)
-        aliases = _alias_map(families)
-        # Every type name the header emits, so cluster types can stay unique.
-        taken_types = {f"{prefix.lower()}{family.name.lower()}_t" for family in families}
-        taken_types |= {
-            f"{prefix.lower()}{instance.name.lower()}_t"
-            for chosen in aliases.values()
-            for instance in chosen
-        }
+        naming = CNaming(device, self._convention)
+        families = naming.families(device)
+        aliases = naming.aliases(families)
+        taken_types = naming.type_scope(families, aliases)
         cluster_names: dict[int, str] = {}
         cluster_tags: dict[int, str] = {}
         shared_clusters: dict[tuple, tuple[str, str]] = {}
@@ -774,42 +700,48 @@ class CWriter(Writer):
         accessors: dict[int, list[dict]] = {}
         for family in families:
             source = family.type_source
-            spf = f"{prefix}{family.name.upper()}"
+            spf = naming.instance(family.name)
             try:
                 size = asserted_struct_size(source, unit_bits)
                 entries = peripheral_layout(source, unit_bits, pad_to_bytes=size)
             except LayoutError as error:  # surface as the writer's error type (CLI exit)
                 raise EmitError(str(error)) from error
             cluster_types[id(family)] = _cluster_types(
+                naming,
                 entries,
                 family.name,
                 spf,
-                f"{prefix.lower()}{family.name.lower()}",
+                naming.type_base(family.name),
                 taken_types,
                 cluster_names,
                 cluster_tags,
                 shared_clusters,
                 device.bus_width,
             )
-            layouts[id(source)] = _c_layout(entries, cluster_names, device.bus_width, spf)
+            layouts[id(source)] = _c_layout(naming, entries, cluster_names, device.bus_width, spf)
             family_constants = _constants(
-                spf, entries, unit_bits, device.bus_width, cluster_tags, set()
+                naming, spf, entries, unit_bits, device.bus_width, cluster_tags, set()
             )
             if size is not None:
                 family_constants.append({"name": f"{spf}_SIZE", "value": f"{_hex32(size)}UL"})
             constants[id(family)] = family_constants
             # Instances of a family share its layout, so one accessor list serves all.
             accessors[id(family)] = _accessors(
-                source, spf, cluster_tags, _unpacked_registers(entries), _union_views(entries)
+                naming,
+                source,
+                spf,
+                cluster_tags,
+                _unpacked_registers(entries),
+                _union_views(entries),
             )
-        _check_accessors(prefix, families, accessors)
+        naming.check_accessors(families, accessors)
         array_indices = {id(p): _array_indices(p) for p in device.peripherals}
 
         template = self._env.get_template("header.h.j2")
         return template.render(
             device=device,
             provenance=provenance,
-            prefix=prefix,
+            names=naming,
             to_bytes=lambda units: units_to_bytes(units, unit_bits),
             member_type=_member_type,
             full_mask=lambda size: (1 << size) - 1,
