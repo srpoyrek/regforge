@@ -1,15 +1,15 @@
 ---
 code:
-  - regforge/resolution/device/access.py
-  - regforge/resolution/device/peripheral/register/field/field.py
-  - regforge/resolution/device/peripheral/register/field/enum_set/enum_usage.py
+  - regforge/validation/device/access.py
+  - regforge/validation/device/peripheral/register/field/field.py
+  - regforge/validation/device/peripheral/register/field/enum_set/enum_usage.py
   - regforge/readers/svd/choice_parser.py
   - regforge/ir/device/access.py
   - regforge/writers/html/device/peripheral/register/access.py
 tests:
-  - tests/resolution/device/test_access_resolution.py
-  - tests/resolution/device/peripheral/register/field/test_field_resolution.py
-  - tests/resolution/device/peripheral/register/field/enum_set/test_enum_usage_resolution.py
+  - tests/validation/device/test_access.py
+  - tests/validation/device/peripheral/register/field/test_field.py
+  - tests/validation/device/peripheral/register/field/enum_set/test_enum_usage.py
   - tests/readers/svd/test_choice_parser.py
   - tests/readers/svd/device/test_access_parser.py
 ---

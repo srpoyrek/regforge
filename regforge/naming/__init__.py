@@ -3,7 +3,7 @@
 from .collision import NameScope
 from .device.cpu import CpuNaming
 from .device.device import DeviceNaming
-from .device.peripheral.alternate_set import AlternateSetNaming
+from .device.peripheral.alternate_set import AlternateSetNaming, union_naming
 from .device.peripheral.cluster.cluster import ClusterNaming
 from .device.peripheral.dim import DimNaming
 from .device.peripheral.family import FamilyNaming
@@ -20,6 +20,7 @@ __all__ = [
     "CpuNaming",
     "DeviceNaming",
     "AlternateSetNaming",
+    "union_naming",
     "ClusterNaming",
     "DimNaming",
     "FamilyNaming",

@@ -17,7 +17,7 @@ input format ──reader──▶ intermediate representation ──writer─�
                           EnumSet ▸ EnumeratedValue                more to follow)
 ```
 
-Between the reader and the writer, the same passes run for every target:
+The [conversion pipeline](regforge/pipeline.py) runs these passes for every target.
 
 1. **Expand `<dim>`** templates into their copies (`UART%s` into `UART0`,
    `UART1`, …), or keep a `[%s]` array as one element.
@@ -147,6 +147,48 @@ To view it locally:
 mkdocs serve        # live at http://127.0.0.1:8000, reloads on save
 nox -s docs         # strict build to site/
 ```
+
+## Python API
+
+```python
+from regforge import get_reader, get_writer
+from regforge.pipeline import convert
+
+result = convert("device.svd", get_reader("svd"), get_writer("html"))
+for finding in result.findings:
+    print(finding)
+print(result.output)
+```
+
+`convert` returns the resolved device, its ordered diagnostics and the rendered
+text. A writer can raise `EmitError` for an unsupported layout. Use
+`prepare_device(device)` once on freshly parsed hardware to inspect diagnostics
+before rendering or to reuse the same device with several writers.
+
+## Code organization
+
+| Package | Responsibility |
+|---|---|
+| [IR](regforge/ir/) | Hardware declarations and properties of individual elements |
+| [Resolution](regforge/resolution/) | Expand arrays, resolve references and apply inherited properties |
+| [Validation](regforge/validation/) | Check the resolved device without changing it |
+| [Diagnostics](regforge/diagnostics/) | Findings, severity and the rule interface |
+| [Naming](regforge/naming/) | Hardware identifiers, template matching and name conflicts |
+| [Traversal](regforge/traversal/) | Paths, parents, accumulated offsets and alternate views |
+| [Geometry](regforge/geometry/) | Addresses and spans in address units or bytes |
+| [Layout](regforge/layout/) | Order storage slots and calculate padding, alignment and asserted sizes |
+| [Families](regforge/families/) | Group peripherals by layout and requested type names |
+| [Interrupts](regforge/interrupts/) | Interrupt numbers and shared vectors |
+| [Architecture](regforge/architecture/) | Processor capabilities and interrupt controllers |
+
+A 32-bit register repeated three times at an eight-byte stride occupies bytes
+0–3, 8–11 and 16–19. Geometry reports a span of 20 bytes. Layout places
+the registers and inserts two four-byte gaps. A writer chooses how to
+represent those members.
+
+Import processor capabilities from `regforge.architecture`, diagnostics from
+`regforge.diagnostics`, transformations from `regforge.resolution` and
+consistency checks from `regforge.validation`.
 
 ## Extending
 

@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from regforge.finding import Finding, Severity
+from regforge.diagnostics import Finding, Rule, Severity
 from regforge.ir import Interrupt
 from regforge.naming import DimNaming
-from regforge.resolution.base import Resolution
 
 
-class InterruptResolution(Resolution):
+class InterruptResolution(Rule):
     """A fixed interrupt stays on the first instance. A template applies to each copy."""
 
     def __init__(self, interrupt: Interrupt, pattern: str, labels: list[str]) -> None:

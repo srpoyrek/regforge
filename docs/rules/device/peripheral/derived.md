@@ -1,9 +1,11 @@
 ---
 code:
-  - regforge/resolve.py
+  - regforge/resolution/device/peripheral/peripheral.py
+  - regforge/resolution/device/peripheral/register/register.py
+  - regforge/resolution/device/peripheral/register/field/enum_set/enum_set.py
 tests:
-  - tests/resolve/test_derived_registers.py
-  - tests/resolve/test_derived_enum_sets.py
+  - tests/resolution/device/peripheral/register/test_register_resolution.py
+  - tests/resolution/device/peripheral/register/field/enum_set/test_enum_set_resolution.py
   - tests/readers/svd/device/peripheral/register/test_register_parser.py
 ---
 

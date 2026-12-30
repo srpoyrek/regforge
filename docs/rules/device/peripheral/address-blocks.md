@@ -1,10 +1,13 @@
 ---
 code:
-  - regforge/layout.py
+  - regforge/layout/footprint.py
+  - regforge/validation/device/peripheral/address_block.py
+  - regforge/geometry/device/peripheral/peripheral.py
 tests:
-  - tests/core/test_layout.py
-  - tests/check/test_address_blocks.py
-  - tests/check/test_unowned_gaps.py
+  - tests/layout/test_block.py
+  - tests/validation/device/peripheral/test_address_block.py
+  - tests/validation/device/peripheral/test_unowned_gaps.py
+  - tests/geometry/device/peripheral/test_peripheral.py
 ---
 
 # Address blocks

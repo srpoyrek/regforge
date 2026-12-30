@@ -2,7 +2,7 @@
 
 from regforge.ir import Device, Peripheral, Register
 from regforge.naming import Identifier
-from regforge.resolve import resolve_alternates
+from regforge.resolution import resolve_alternates
 from regforge.writers.c import CConvention, CWriter
 from regforge.writers.c.naming import CNaming
 from regforge.writers.html import HtmlWriter

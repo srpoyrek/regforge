@@ -6,11 +6,11 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 
-from ...arch import NVIC_REGISTER_BANKS, is_cortex_m
+from ...architecture import NVIC_REGISTER_BANKS, is_cortex_m
 from ...families import cluster_signature, cluster_type_names
+from ...geometry import ADDRESS_LIMIT, BITS_PER_BYTE, peripheral_end_bytes, units_to_bytes
 from ...interrupts import all_interrupts, shared_vectors
 from ...ir import (
-    Access,
     Cluster,
     Device,
     Dim,
@@ -18,14 +18,10 @@ from ...ir import (
     Register,
 )
 from ...layout import (
-    ADDRESS_LIMIT,
-    BITS_PER_BYTE,
     LayoutEntry,
     LayoutError,
     asserted_struct_size,
-    peripheral_end_bytes,
     peripheral_layout,
-    units_to_bytes,
 )
 from ...naming import DimNaming, Identifier, NameScope
 from ...provenance import Provenance
@@ -77,7 +73,7 @@ def _member_type(register: Register) -> str:
     error (as CMSIS's ``__IM`` does). Write-only / read-write / write-once are
     plain ``volatile`` -- C has no type qualifier for "write-only" or "once".
     """
-    const = "const " if register.access == Access.READ_ONLY else ""
+    const = "const " if not register.is_writable else ""
     assert register.size is not None  # size is resolved (and validated) before emission
     return f"volatile {const}{_C_TYPE[register.size]}"
 

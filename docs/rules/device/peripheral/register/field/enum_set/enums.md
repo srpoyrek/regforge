@@ -1,20 +1,20 @@
 ---
 code:
   - regforge/writers/c/naming.py
-  - regforge/resolution/device/peripheral/register/field/enum_set/enumerated_value.py
-  - regforge/resolution/device/peripheral/register/field/enum_set/enum_usage.py
-  - regforge/resolution/device/peripheral/register/field/enum_set/enum_set.py
-  - regforge/resolution/placeholder.py
-  - regforge/resolution/device/peripheral/register/field/field.py
+  - regforge/validation/device/peripheral/register/field/enum_set/enumerated_value.py
+  - regforge/validation/device/peripheral/register/field/enum_set/enum_usage.py
+  - regforge/validation/device/peripheral/register/field/enum_set/enum_set.py
+  - regforge/naming/identifier.py
+  - regforge/validation/device/peripheral/register/field/field.py
   - regforge/ir/device/peripheral/register/field/enum_set/enumerated_value.py
   - regforge/ir/device/peripheral/register/field/enum_set/enum_set.py
 tests:
   - tests/writers/c/test_enum_constants.py
-  - tests/resolution/device/peripheral/register/field/enum_set/test_enumerated_value_resolution.py
-  - tests/resolution/device/peripheral/register/field/enum_set/test_enum_usage_resolution.py
-  - tests/resolution/device/peripheral/register/field/enum_set/test_enum_set_resolution.py
+  - tests/validation/device/peripheral/register/field/enum_set/test_enumerated_value.py
+  - tests/validation/device/peripheral/register/field/enum_set/test_enum_usage.py
+  - tests/validation/device/peripheral/register/field/enum_set/test_enum_set.py
   - tests/resolution/test_placeholder.py
-  - tests/resolution/device/peripheral/register/field/test_field_resolution.py
+  - tests/validation/device/peripheral/register/field/test_field.py
 ---
 
 # Enumerated values

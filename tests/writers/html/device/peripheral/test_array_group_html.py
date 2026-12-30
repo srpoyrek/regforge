@@ -1,7 +1,7 @@
 """Compact array summaries on the device, peripheral and register pages."""
 
 from regforge.ir import Cluster, Device, Dim, EnumeratedValue, Field, Peripheral, Register
-from regforge.resolve import apply_name_affixes, expand_dim, resolve_alternates
+from regforge.resolution import apply_name_affixes, expand_dim, resolve_alternates
 from regforge.writers import HtmlWriter
 from regforge.writers.html.context import RenderContext
 from regforge.writers.html.device.peripheral.array_group import ArrayGroupHtml

@@ -3,7 +3,7 @@
 import re
 
 from regforge.ir import Access, AlternateSet, Cluster, Device, Dim, Peripheral, Register
-from regforge.resolve import expand_dim, resolve_alternates, resolve_defaults
+from regforge.resolution import expand_dim, resolve_alternates, resolve_defaults
 from regforge.writers.c import CWriter
 
 

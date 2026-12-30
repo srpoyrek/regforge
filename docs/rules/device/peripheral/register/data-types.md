@@ -1,14 +1,14 @@
 ---
 code:
-  - regforge/resolution/device/peripheral/register/data_type.py
-  - regforge/resolution/collector.py
+  - regforge/validation/device/peripheral/register/data_type.py
+  - regforge/validation/collector.py
   - regforge/ir/device/peripheral/register/data_type.py
   - regforge/readers/svd/device/peripheral/register/data_type.py
   - regforge/writers/html/device/peripheral/register/data_type.py
   - regforge/writers/html/device/peripheral/register/register.py
 tests:
-  - tests/resolution/device/peripheral/register/test_data_type_resolution.py
-  - tests/resolution/test_collector.py
+  - tests/validation/device/peripheral/register/test_data_type.py
+  - tests/validation/test_collector.py
   - tests/readers/svd/device/peripheral/register/test_data_type_parser.py
   - tests/writers/html/device/peripheral/register/test_data_type_html.py
   - tests/writers/html/device/peripheral/register/test_register_html.py

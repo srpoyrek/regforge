@@ -33,7 +33,7 @@ The reader accepts all three field bit-range encodings: ``bitOffset``/``bitWidth
 
 Notes:
     Inheritance (``derivedFrom``) and arrays (``dim``) are parsed, not
-    expanded, by this reader: :mod:`regforge.resolve` does both. Clusters are
+    expanded, by this reader: :mod:`regforge.resolution` does both. Clusters are
     walked, registers and nested clusters alike.
 """
 

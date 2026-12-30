@@ -1,8 +1,10 @@
 ---
 code:
   - regforge/writers/templates/c/header.h.j2
+  - regforge/pipeline.py
 tests:
   - tests/writers/c/test_structure.py
+  - tests/test_pipeline.py
 ---
 
 # C header structure

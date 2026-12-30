@@ -1,14 +1,14 @@
 ---
 code:
-  - regforge/resolution/device/peripheral/register/field/field.py
-  - regforge/resolution/placeholder.py
+  - regforge/validation/device/peripheral/register/field/field.py
+  - regforge/naming/identifier.py
   - regforge/ir/device/peripheral/register/field/field.py
-  - regforge/resolution/collector.py
-  - regforge/check.py
+  - regforge/validation/collector.py
+  - regforge/validation/checks.py
 tests:
-  - tests/resolution/device/peripheral/register/field/test_field_resolution.py
+  - tests/validation/device/peripheral/register/field/test_field.py
   - tests/resolution/test_placeholder.py
-  - tests/resolution/test_collector.py
+  - tests/validation/test_collector.py
   - tests/ir/device/peripheral/register/field/test_field.py
 ---
 

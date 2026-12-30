@@ -1,15 +1,15 @@
 ---
 code:
-  - regforge/interrupts.py
-  - regforge/arch.py
-  - regforge/resolve.py
-  - regforge/resolution/device/peripheral/interrupt.py
+  - regforge/interrupts/topology.py
+  - regforge/architecture/controller.py
+  - regforge/resolution/device/peripheral/peripheral.py
+  - regforge/validation/device/peripheral/interrupt.py
   - regforge/naming/device/peripheral/interrupt.py
 tests:
-  - tests/core/test_interrupts.py
+  - tests/interrupts/test_topology.py
   - tests/resolution/device/peripheral/test_interrupt_resolution.py
   - tests/naming/device/peripheral/test_interrupt.py
-  - tests/check/test_derived_interrupts.py
+  - tests/validation/device/peripheral/test_interrupt.py
   - tests/writers/c/test_interrupts.py
 ---
 

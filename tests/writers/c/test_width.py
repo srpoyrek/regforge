@@ -2,8 +2,8 @@
 
 import pytest
 
-from regforge.check import run_checks
 from regforge.ir import Cluster, Device, Dim, Field, Peripheral, Register
+from regforge.validation import run_checks
 from regforge.writers.base import EmitError
 from regforge.writers.c import CWriter
 from regforge.writers.html import HtmlWriter

@@ -27,6 +27,7 @@ class PlacedRegister:
     note: str | None
     alternates: tuple[str, ...] = ()
     alternate_views: tuple[Register, ...] = ()
+    address: int | None = None
 
 
 def placed_registers(peripheral: Peripheral) -> list[PlacedRegister]:
@@ -47,6 +48,7 @@ def placed_registers(peripheral: Peripheral) -> list[PlacedRegister]:
                     note,
                     tuple(r.name for r in others),
                     others,
+                    site.address,
                 )
             )
     return placed

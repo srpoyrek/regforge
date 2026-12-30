@@ -1,14 +1,22 @@
-"""Rules shared by repeated peripherals, clusters, registers and fields."""
+"""Decide how each repeated declaration expands."""
 
 from __future__ import annotations
 
-from regforge.finding import Finding, Severity
-from regforge.ir import Dim
-from regforge.naming import DimNaming
-from regforge.resolution.base import Resolution
+from regforge.diagnostics import Finding, Rule, Severity
+from regforge.ir import (
+    Cluster,
+    Dim,
+    Field,
+    Peripheral,
+    Register,
+)
+from regforge.naming import (
+    DimNaming,
+    RegisterNaming,
+)
 
 
-class DimResolution(Resolution):
+class DimResolution(Rule):
     """Decide how a declaration expands and report problems without changing its input."""
 
     def __init__(self, dim: Dim, name: str, where: str, *, peripheral: bool = False) -> None:
@@ -97,26 +105,24 @@ class DimResolution(Resolution):
     @staticmethod
     def effective_labels(dim: Dim, where: str, findings: list[Finding]) -> list[str]:
         """Fit the source labels to the count, clean them and disambiguate duplicates."""
+        labels = DimNaming.normalized_labels(dim)
         if dim.index is None:
-            return [str(i) for i in range(dim.length)]
-        labels = list(dim.index)
-        if len(labels) != dim.length:
+            return labels
+        if len(dim.index) != dim.length:
             fix = (
                 "missing labels take their index"
-                if len(labels) < dim.length
+                if len(dim.index) < dim.length
                 else "extra labels dropped"
             )
             findings.append(
                 Finding(
                     Severity.WARNING,
-                    f"{where}: dimIndex gives {len(labels)} label(s) for <dim> {dim.length} "
+                    f"{where}: dimIndex gives {len(dim.index)} label(s) for <dim> {dim.length} "
                     f"-- trusting <dim>: {fix}",
                 )
             )
-            labels = labels[: dim.length] + [str(i) for i in range(len(labels), dim.length)]
-        for position, label in enumerate(labels):
-            if not DimNaming.valid_label(label):
-                cleaned = DimNaming.clean_label(label, position)
+        for label, cleaned in zip(dim.index, labels):
+            if label != cleaned:
                 findings.append(
                     Finding(
                         Severity.WARNING,
@@ -124,8 +130,8 @@ class DimResolution(Resolution):
                         f"-- using '{cleaned}'",
                     )
                 )
-                labels[position] = cleaned
-        if len(set(labels)) != len(labels):
+        distinct = DimNaming.distinct_labels(labels)
+        if distinct != labels:
             findings.append(
                 Finding(
                     Severity.ERROR,
@@ -133,8 +139,7 @@ class DimResolution(Resolution):
                     f"share a name; falling back to 0..{dim.length - 1}",
                 )
             )
-            labels = [str(i) for i in range(dim.length)]
-        return labels
+        return distinct
 
     def _check_pattern(self, pattern: str, labels: list[str]) -> None:
         """Explain how a missing or repeated placeholder affects the copy names."""
@@ -154,3 +159,24 @@ class DimResolution(Resolution):
                 f"name has {count} %s placeholders (the spec allows one) "
                 f"-- every occurrence takes the same label ({example})",
             )
+
+
+def _keep_as_array(element: Register | Cluster | Field) -> None:
+    """Retain the array shape after validation, with a bare name for the writers."""
+    assert element.dim is not None
+    element.name = DimNaming.array_name(element.name)
+    element.dim.array = True
+    element.dim.index = None
+    if isinstance(element, Register) and element.display_name:
+        element.display_name = RegisterNaming.display(element.display_name)
+    if isinstance(element, Cluster) and not element.header_struct_name:
+        element.header_struct_name = element.dim.name
+
+
+def _keep_one(element: Register | Cluster | Field | Peripheral, template: str) -> None:
+    """Leave a template that cannot be expanded as a single, placeholder-free instance."""
+    element.name = DimNaming.bare(element.name)
+    if isinstance(element, Register) and element.display_name:
+        element.display_name = RegisterNaming.display(element.display_name)
+    element.dim = None
+    element.expanded_from = template

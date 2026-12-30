@@ -1,119 +1,127 @@
-"""The rules of one enumerated set: its entries together, and how it compares with another set.
-
-A set knows its own element and the level below it, the entries and the usage. It is given
-the field's width as a number and the field's path, and knows nothing of the field itself.
-Whoever holds several sets of one field decides which pairs to compare.
-"""
+"""Resolve references to named enumerations across nested hardware."""
 
 from __future__ import annotations
 
-from regforge.finding import Finding, Severity
-from regforge.ir import Access, EnumeratedValue, EnumSet
-from regforge.naming import EnumSetNaming
-from regforge.resolution.base import Resolution
-from regforge.resolution.device.peripheral.register.field.enum_set.enum_usage import (
-    EnumUsageResolution,
+import copy
+from typing import NamedTuple
+
+from regforge.ir import (
+    Cluster,
+    Device,
+    EnumSet,
+    EnumUsage,
+    Field,
+    Peripheral,
+    Register,
 )
-from regforge.resolution.device.peripheral.register.field.enum_set.enumerated_value import (
-    EnumeratedValueResolution,
+from regforge.naming import (
+    DimNaming,
+    Identifier,
 )
+from regforge.resolution.inheritance import _PATH_SEPARATOR, _first
+from regforge.traversal import walk_registers
+from regforge.validation.device.peripheral.register.field.enum_set.enum_set import EnumSetValidation
 
 
-class EnumSetResolution(Resolution):
-    """One enumerated set of a field, as the rules see it.
+class _EnumSite(NamedTuple):
+    """Keep each element on the path so references can check its source template."""
 
-    Besides each entry's own rule (see :class:`EnumeratedValueResolution`), the entries
-    are judged together. Two entries naming one number, or a ``0b01xx`` pattern covering
-    another entry's number, contradict each other (``WARNING``, the shared collision rule).
-    A name given to two entries is a ``WARNING`` too, since the constants made from them
-    would repeat; a placeholder name such as ``Reserved``, which vendors give to every
-    unused number, may repeat. A set can have only one catch-all entry, which names the
-    rest (``WARNING``). A set that describes only reads, or only writes, must not sit
-    beside an access that cannot do that (``WARNING``). Numbers are bucketed so a large
-    set is not compared pair by pair; only patterns are compared with every entry.
+    parents: tuple[Peripheral | Cluster | Register | Field, ...]
+    enum_set: EnumSet
 
-    Attributes:
-        enum_set: The set.
-        width: The field's width in bits, as a number.
-        where: The field's dotted path, ``P.R.F``, which starts every message.
-        access: The access of the field; ``None`` while unresolved.
-        label: What the set is called in a message: its name, or ``the read set``.
-    """
+    @property
+    def path(self) -> tuple[str, ...]:
+        return tuple(parent.name for parent in self.parents)
 
-    def __init__(
-        self, enum_set: EnumSet, width: int, where: str, access: Access | None = None
-    ) -> None:
-        self.enum_set = enum_set
-        self.width = width
-        self.where = where
-        self.access = access
-        self.label = EnumSetNaming.label(enum_set)
 
-    def _value(self, entry: EnumeratedValue) -> EnumeratedValueResolution:
-        return EnumeratedValueResolution(entry, self.width, self.where)
+def _enum_sites(device: Device) -> list[_EnumSite]:
+    """Keep source declarations for every segment of an enum reference."""
+    sites: list[_EnumSite] = []
+    for peripheral in device.peripherals:
+        for site in walk_registers(peripheral):
+            for field_ in site.register.fields:
+                parents = (peripheral, *site.block.clusters, site.register, field_)
+                sites += [_EnumSite(parents, group) for group in field_.enum_sets]
+    return sites
 
-    def usage(self) -> EnumUsageResolution:
-        """The direction the set describes, to compare with another set's."""
-        return EnumUsageResolution(self.enum_set.usage, self.label, self.where)
 
-    def catch_alls(self) -> list[Finding]:
-        """More than one entry naming the rest."""
-        names = [entry.name for entry in self.enum_set.defaults]
-        if len(names) < 2:
-            return []
-        return [
-            Finding(
-                Severity.WARNING,
-                f"{self.where}: {len(names)} catch-all entries ({', '.join(names)}); "
-                "only one can name the rest",
+def _ends_with(site: _EnumSite, parts: list[str]) -> bool:
+    """Match the literal set name and the supplied suffix of its hardware path."""
+    if site.enum_set.name != parts[-1] or len(parts) > len(site.parents) + 1:
+        return False
+    return all(
+        DimNaming.matches(parent.name, part, expanded_from=parent.expanded_from)
+        for parent, part in zip(reversed(site.parents), reversed(parts[:-1]))
+    )
+
+
+def _shared(left: tuple[str, ...], right: tuple[str, ...]) -> int:
+    """How many names two paths start with in common: the nearer two sets are, the more."""
+    count = 0
+    for a, b in zip(left, right):
+        if a != b:
+            break
+        count += 1
+    return count
+
+
+def _inherit_enum_set(enum_set: EnumSet, base: EnumSet) -> None:
+    """Make ``enum_set`` a copy of ``base``, keeping what it states itself."""
+    if not enum_set.values:
+        enum_set.values = copy.deepcopy(base.values)
+    if enum_set.usage is EnumUsage.READ_WRITE:
+        enum_set.usage = base.usage
+    enum_set.header_enum_name = _first(enum_set.header_enum_name, base.header_enum_name)
+
+
+def _resolve_enum_bases(device: Device) -> list[str]:
+    """Copy each derived enumerated set's base into it, as :func:`resolve_derived` does."""
+    warnings: list[str] = []
+    sites = _enum_sites(device)
+    site_of = {id(site.enum_set): site for site in sites}
+    done: set[int] = set()
+    resolving: set[int] = set()
+
+    def base_of(site: _EnumSite, wanted: str) -> EnumSet | None:
+        label = str(Identifier(site.path))
+        parts = wanted.split(_PATH_SEPARATOR)
+        found = [c for c in sites if c is not site and _ends_with(c, parts)]
+        if not found:
+            warnings.append(
+                f"{label}: derivedFrom '{wanted}' -- no such enumeratedValues; nothing inherited"
             )
-        ]
+            return None
+        nearest = max(_shared(c.path, site.path) for c in found)
+        best = [c for c in found if _shared(c.path, site.path) == nearest]
+        if len(best) > 1:
+            first = str(Identifier(best[0].path))
+            warnings.append(
+                f"{label}: derivedFrom '{wanted}' names {len(best)} equally near sets -- "
+                f"used the first, in {first}"
+            )
+        return best[0].enum_set
 
-    def names(self) -> list[Finding]:
-        """A name used by more than one entry, one finding per name; placeholders may repeat."""
-        findings = []
-        for name, entries in self.enum_set.by_name().items():
-            if len(entries) > 1 and not self._value(entries[0]).is_placeholder():
-                shown = ", ".join(entry.label(self.width) for entry in entries)
-                findings.append(
-                    Finding(
-                        Severity.WARNING,
-                        f"{self.where}: the name {name} is used by {len(entries)} entries "
-                        f"({shown})",
-                    )
-                )
-        return findings
+    def resolve(site: _EnumSite) -> None:
+        wanted = site.enum_set.derived_from
+        if wanted is None or id(site.enum_set) in done:
+            return
+        if id(site.enum_set) in resolving:
+            warnings.append(
+                f"{str(Identifier(site.path))}: derivedFrom '{wanted}' is a cycle -- "
+                "left as written"
+            )
+            return
+        resolving.add(id(site.enum_set))
+        base = base_of(site, wanted)
+        if base is not None:
+            resolve(site_of[id(base)])
+            _inherit_enum_set(site.enum_set, base)
+        resolving.discard(id(site.enum_set))
+        done.add(id(site.enum_set))
 
-    def collisions(self) -> list[Finding]:
-        """Entries that name one number, found in declaration order."""
-        entries = self.enum_set.explicit_values
-        buckets: dict[int, list[int]] = {}
-        for index, entry in enumerate(entries):
-            if entry.value is not None and not entry.dont_care:
-                buckets.setdefault(entry.value, []).append(index)
-        pairs: set[tuple[int, int]] = set()
-        for indexes in buckets.values():
-            pairs.update((a, b) for i, a in enumerate(indexes) for b in indexes[i + 1 :])
-        for index, entry in enumerate(entries):
-            if entry.dont_care:
-                pairs.update(
-                    (min(index, other), max(index, other))
-                    for other in range(len(entries))
-                    if other != index
-                )
-        findings: list[Finding] = []
-        for first, second in sorted(pairs):
-            findings += self._value(entries[first]).compare(self._value(entries[second]))
-        return findings
+    for site in sites:
+        resolve(site)
+    return warnings
 
-    def findings(self) -> list[Finding]:
-        """What is wrong with the set: its entries one by one, then together."""
-        findings: list[Finding] = []
-        for entry in self.enum_set.values:
-            findings += self._value(entry).findings()
-        findings += self.catch_alls() + self.names() + self.collisions()
-        return findings + self.usage().against(self.access)
 
-    def compare(self, other: EnumSetResolution) -> list[Finding]:
-        """Cross-verify this set with another of the same field: the directions both describe."""
-        return self.usage().compare(other.usage())
+EnumSetResolution = EnumSetValidation

@@ -1,8 +1,8 @@
 ---
 code:
-  - regforge/resolve.py
+  - regforge/resolution/device/device.py
 tests:
-  - tests/resolve/test_defaults.py
+  - tests/resolution/device/test_device_resolution.py
 ---
 
 # Register defaults

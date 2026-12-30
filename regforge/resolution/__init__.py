@@ -1,4 +1,4 @@
-"""Checks for arrays, registers, fields, access settings and enumerated values."""
+"""Device transformations and compatibility exports for earlier rule names."""
 
 from regforge.resolution.base import Resolution as Resolution
 from regforge.resolution.collector import collect as collect
@@ -44,3 +44,10 @@ from regforge.resolution.device.peripheral.register.write_constraint import (
     WriteConstraintResolution as WriteConstraintResolution,
 )
 from regforge.resolution.placeholder import is_placeholder_name as is_placeholder_name
+
+from .device.device import resolve_defaults as resolve_defaults
+from .device.peripheral.alternate_set import AlternateSetResolution as AlternateSetResolution
+from .device.peripheral.alternate_set import resolve_alternates as resolve_alternates
+from .device.peripheral.peripheral import apply_name_affixes as apply_name_affixes
+from .device.peripheral.peripheral import expand_dim as expand_dim
+from .device.peripheral.peripheral import resolve_derived as resolve_derived

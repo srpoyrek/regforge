@@ -244,7 +244,7 @@ def test_register_and_field_get_the_same_checks(tmp_path):
 
 def test_array_groups_and_origins_are_created_from_the_extracted_declarations(tmp_path):
     from regforge.ir import array_groups, compact
-    from regforge.resolve import expand_dim, resolve_alternates
+    from regforge.resolution import expand_dim, resolve_alternates
 
     plain = (
         "<dim>2</dim><dimIncrement>4</dimIncrement><dimIndex>A,B</dimIndex>"

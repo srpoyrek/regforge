@@ -114,7 +114,7 @@ def test_worked_examples_match_what_regforge_generates(tmp_path):
     # example -- so the docs cannot quietly describe an older regforge.
     pytest.importorskip("jinja2")
     from regforge.readers.svd import SvdReader
-    from regforge.resolve import (
+    from regforge.resolution import (
         apply_name_affixes,
         expand_dim,
         resolve_alternates,

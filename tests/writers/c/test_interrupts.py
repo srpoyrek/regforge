@@ -9,7 +9,7 @@ in-memory devices so the enum shape is pinned before it reaches the golden.
 import re
 
 from regforge.ir import Cpu, Device, Interrupt, Peripheral, Register
-from regforge.resolve import resolve_defaults, resolve_derived
+from regforge.resolution import resolve_defaults, resolve_derived
 from regforge.writers.c import CWriter
 
 

@@ -3,16 +3,18 @@ code:
   - regforge/traversal/block.py
   - regforge/traversal/register.py
   - regforge/ir/device/peripheral/cluster/cluster.py
-  - regforge/layout.py
+  - regforge/layout/block.py
   - regforge/writers/c/writer.py
   - regforge/writers/c/naming.py
+  - regforge/geometry/device/peripheral/cluster/cluster.py
 tests:
   - tests/traversal/test_block.py
   - tests/traversal/test_register.py
   - tests/writers/c/test_width.py
   - tests/readers/svd/whole_file/test_clusters.py
-  - tests/core/test_layout.py
+  - tests/layout/test_block.py
   - tests/writers/c/test_clusters.py
+  - tests/geometry/device/peripheral/cluster/test_cluster.py
 ---
 
 # Clusters

@@ -1,14 +1,16 @@
 ---
 code:
   - regforge/naming/device/peripheral/family.py
-  - regforge/families.py
-  - regforge/check.py
+  - regforge/families/grouping.py
+  - regforge/validation/device/peripheral/peripheral.py
+  - regforge/families/signature.py
 tests:
   - tests/naming/device/peripheral/test_family.py
-  - tests/core/test_families.py
-  - tests/core/test_header_struct_name.py
-  - tests/core/test_type_name_collisions.py
-  - tests/check/test_group_divergence.py
+  - tests/families/test_grouping.py
+  - tests/families/test_header_struct_name.py
+  - tests/families/test_type_name_collisions.py
+  - tests/validation/device/peripheral/test_group_divergence.py
+  - tests/families/test_signature.py
 ---
 
 <a id="family-rules"></a>

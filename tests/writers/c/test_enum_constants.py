@@ -3,7 +3,7 @@
 import pytest
 
 from regforge.ir import Device, EnumeratedValue, EnumSet, EnumUsage, Field, Peripheral, Register
-from regforge.resolve import expand_dim, resolve_defaults, resolve_derived
+from regforge.resolution import expand_dim, resolve_defaults, resolve_derived
 from regforge.writers.base import EmitError
 from regforge.writers.c import CConvention, CWriter
 

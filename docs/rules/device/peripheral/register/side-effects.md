@@ -1,25 +1,25 @@
 ---
 code:
   - regforge/ir/device/peripheral/register/access_behavior.py
-  - regforge/resolution/device/peripheral/register/register.py
-  - regforge/resolution/device/peripheral/register/access_behavior.py
-  - regforge/resolution/device/peripheral/register/write_constraint.py
-  - regforge/resolution/device/peripheral/register/modified_write_values.py
-  - regforge/resolution/device/peripheral/register/read_action.py
-  - regforge/resolution/device/peripheral/register/field/field.py
-  - regforge/resolution/collector.py
+  - regforge/validation/device/peripheral/register/register.py
+  - regforge/validation/device/peripheral/register/access_behavior.py
+  - regforge/validation/device/peripheral/register/write_constraint.py
+  - regforge/validation/device/peripheral/register/modified_write_values.py
+  - regforge/validation/device/peripheral/register/read_action.py
+  - regforge/validation/device/peripheral/register/field/field.py
+  - regforge/validation/collector.py
   - regforge/ir/device/peripheral/register/modified_write_values.py
   - regforge/ir/device/peripheral/register/read_action.py
   - regforge/ir/device/access.py
 tests:
   - tests/ir/device/peripheral/register/test_access_behavior.py
-  - tests/resolution/device/peripheral/register/test_register_resolution.py
-  - tests/resolution/device/peripheral/register/test_access_behavior_resolution.py
-  - tests/resolution/device/peripheral/register/test_write_constraint_resolution.py
-  - tests/resolution/device/peripheral/register/test_modified_write_values_resolution.py
-  - tests/resolution/device/peripheral/register/test_read_action_resolution.py
-  - tests/resolution/device/peripheral/register/field/test_field_resolution.py
-  - tests/resolution/test_collector.py
+  - tests/validation/device/peripheral/register/test_register.py
+  - tests/validation/device/peripheral/register/test_access_behavior.py
+  - tests/validation/device/peripheral/register/test_write_constraint.py
+  - tests/validation/device/peripheral/register/test_modified_write_values.py
+  - tests/validation/device/peripheral/register/test_read_action.py
+  - tests/validation/device/peripheral/register/field/test_field.py
+  - tests/validation/test_collector.py
 ---
 
 # Register and field access

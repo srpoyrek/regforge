@@ -28,7 +28,7 @@ class DeviceParser(ElementParser):
         """The device ``root`` describes.
 
         Register-property defaults are stored raw at each level; run
-        :func:`regforge.resolve.resolve_defaults` to fill them in.
+        :func:`regforge.resolution.resolve_defaults` to fill them in.
         """
         cpu_element = root.find("cpu")
         vendor_ext = root.find("vendorExtensions")

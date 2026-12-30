@@ -2,7 +2,7 @@
 
 import pytest
 
-from regforge.finding import Severity
+from regforge.diagnostics import Severity
 from regforge.ir import Dim, EnumeratedValue
 from regforge.resolution import DimResolution
 

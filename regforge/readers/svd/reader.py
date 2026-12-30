@@ -20,7 +20,7 @@ class SvdReader(Reader):
         """Parse the SVD file at ``source`` into a :class:`~regforge.ir.Device`.
 
         Register-property defaults are stored raw at each level; run
-        :func:`regforge.resolve.resolve_defaults` to fill them in. Anything the
+        :func:`regforge.resolution.resolve_defaults` to fill them in. Anything the
         reader had to normalise on the way is left in :attr:`warnings`.
         """
         root = ET.parse(str(source)).getroot()

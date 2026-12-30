@@ -1,11 +1,14 @@
 ---
 code:
-  - regforge/layout.py
-  - regforge/check.py
+  - regforge/geometry/units.py
+  - regforge/validation/device/device.py
+  - regforge/geometry/device/peripheral/peripheral.py
+  - regforge/geometry/device/peripheral/register/register.py
 tests:
-  - tests/core/test_layout.py
-  - tests/check/test_address_math.py
+  - tests/layout/test_block.py
+  - tests/validation/device/test_device.py
   - tests/readers/svd/whole_file/test_address_units.py
+  - tests/geometry/test_units.py
 ---
 
 # Addresses and offsets

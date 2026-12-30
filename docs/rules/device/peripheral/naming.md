@@ -1,15 +1,15 @@
 ---
 code:
   - regforge/naming/
-  - regforge/resolve.py
-  - regforge/families.py
-  - regforge/check.py
+  - regforge/resolution/device/peripheral/peripheral.py
+  - regforge/families/grouping.py
+  - regforge/validation/names.py
 tests:
   - tests/naming/
-  - tests/resolve/test_name_affixes.py
-  - tests/core/test_header_struct_name.py
-  - tests/core/test_type_name_collisions.py
-  - tests/check/test_names.py
+  - tests/resolution/device/peripheral/test_name_affixes.py
+  - tests/families/test_header_struct_name.py
+  - tests/families/test_type_name_collisions.py
+  - tests/validation/test_names.py
   - tests/writers/html/test_html_writer.py
 ---
 

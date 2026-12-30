@@ -12,21 +12,18 @@ import logging
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from enum import IntEnum
 from pathlib import Path
 
 from . import __version__
-from .check import ALL_CHECKS, Severity, run_checks
+from .diagnostics import Finding, Severity
+from .ir import Device
+from .pipeline import Stage, convert
 from .postprocess import FormatterNotAvailable, uncrustify
 from .provenance import build_provenance
 from .readers import available_readers, get_reader, reader_for_path
-from .resolve import (
-    apply_name_affixes,
-    expand_dim,
-    resolve_alternates,
-    resolve_defaults,
-    resolve_derived,
-)
+from .validation import ALL_CHECKS
 from .writers import EmitError, Writer, available_writers, get_writer, writer_for_path
 
 logger = logging.getLogger("regforge")
@@ -231,89 +228,71 @@ def main(argv: list[str] | None = None) -> int:
         log(logging.ERROR, "%s", error)
         return ExitCode.USAGE_ERROR
 
-    device = reader.read(args.input)
-    log(
-        logging.INFO,
-        "parsed %s via '%s': %d peripheral(s), %d warning(s)",
-        args.input,
-        reader.format_name,
-        len(device.peripherals),
-        len(reader.warnings),
-    )
-    for warning in reader.warnings:
-        log(logging.WARNING, "%s", warning)
-    log(
-        logging.DEBUG,
-        "%d register(s), %d field(s)",
-        sum(len(p.registers) for p in device.peripherals),
-        sum(len(r.fields) for p in device.peripherals for r in p.registers),
-    )
+    def report(stage: Stage, device: Device, findings: Sequence[Finding]) -> None:
+        errors = sum(item.severity is Severity.ERROR for item in findings)
+        warnings = len(findings) - errors
+        if stage == "read":
+            log(
+                logging.INFO,
+                "parsed %s via '%s': %d peripheral(s), %d warning(s)",
+                args.input,
+                reader.format_name,
+                len(device.peripherals),
+                warnings,
+            )
+        elif stage == "dim":
+            log(
+                logging.INFO,
+                "expanded dim templates: %d peripheral(s), %d warning(s), %d error(s)",
+                len(device.peripherals),
+                warnings,
+                errors,
+            )
+        elif stage == "derived":
+            count = sum(p.derived_from is not None for p in device.peripherals)
+            log(
+                logging.INFO,
+                "resolved derivedFrom: %d peripheral(s), %d warning(s)",
+                count,
+                warnings,
+            )
+        elif stage == "alternates":
+            log(logging.INFO, "resolved alternateRegister: %d finding(s)", len(findings))
+        elif stage == "defaults":
+            log(logging.INFO, "resolved defaults: %d warning(s)", warnings)
+        elif stage == "checks":
+            log(
+                logging.INFO,
+                "ran %d consistency check(s): %d warning(s), %d error(s)",
+                len(ALL_CHECKS),
+                warnings,
+                errors,
+                color="red" if errors else "blue",
+            )
+        for finding in findings:
+            level = logging.ERROR if finding.severity is Severity.ERROR else logging.WARNING
+            log(level, "%s", finding.message)
+        if stage == "read":
+            log(
+                logging.DEBUG,
+                "%d register(s), %d field(s)",
+                sum(len(p.registers) for p in device.peripherals),
+                sum(len(r.fields) for p in device.peripherals for r in p.registers),
+            )
 
-    # The passes run in a fixed order: dim expansion first, so derivedFrom
-    # can name a copy; derivedFrom before defaults, so copied registers
-    # resolve under the derived peripheral's own chain.
-    dim_findings = expand_dim(device)
-    dim_errors = sum(1 for finding in dim_findings if finding.severity is Severity.ERROR)
-    log(
-        logging.INFO,
-        "expanded dim templates: %d peripheral(s), %d warning(s), %d error(s)",
-        len(device.peripherals),
-        len(dim_findings) - dim_errors,
-        dim_errors,
-    )
-    for finding in dim_findings:
-        level = logging.ERROR if finding.severity is Severity.ERROR else logging.WARNING
-        log(level, "%s", finding.message)
-
-    derived_count = sum(1 for p in device.peripherals if p.derived_from is not None)
-    derived_warnings = resolve_derived(device)
-    log(
-        logging.INFO,
-        "resolved derivedFrom: %d peripheral(s), %d warning(s)",
-        derived_count,
-        len(derived_warnings),
-    )
-    for warning in derived_warnings:
-        log(logging.WARNING, "%s", warning)
-
-    alternate_findings = resolve_alternates(device)
-    log(logging.INFO, "resolved alternateRegister: %d finding(s)", len(alternate_findings))
-    for finding in alternate_findings:
-        level = logging.ERROR if finding.severity is Severity.ERROR else logging.WARNING
-        log(level, "%s", finding.message)
-
-    apply_name_affixes(device)
-
-    warnings = resolve_defaults(device)
-    log(logging.INFO, "resolved defaults: %d warning(s)", len(warnings))
-    for warning in warnings:
-        log(logging.WARNING, "%s", warning)
-
-    # Consistency checks are advisory here (findings are logged, not fatal); the
-    # dedicated `regforge check` subcommand will add non-zero exit on ERROR.
-    findings = run_checks(device)
-    warning_count = sum(1 for finding in findings if finding.severity is Severity.WARNING)
-    error_count = sum(1 for finding in findings if finding.severity is Severity.ERROR)
-    log(
-        logging.INFO,
-        "ran %d consistency check(s): %d warning(s), %d error(s)",
-        len(ALL_CHECKS),
-        warning_count,
-        error_count,
-        color="red" if error_count else "blue",
-    )
-    for finding in findings:
-        level = logging.ERROR if finding.severity is Severity.ERROR else logging.WARNING
-        log(level, "%s", finding.message)
-
-    provenance = None
-    if not args.no_provenance:
-        provenance = build_provenance(
+    def provenance():
+        return build_provenance(
             args.input, tool_version=__version__, command=_provenance_command(args)
         )
 
     try:
-        output = writer.render(device, provenance)
+        output = convert(
+            args.input,
+            reader,
+            writer,
+            report=report,
+            provenance=None if args.no_provenance else provenance,
+        ).output
     except EmitError as error:
         log(logging.ERROR, "%s", error)
         return ExitCode.EMIT_ERROR

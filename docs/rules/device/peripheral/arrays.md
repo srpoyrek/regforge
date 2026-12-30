@@ -2,28 +2,31 @@
 code:
   - regforge/readers/svd/device/peripheral/dim.py
   - regforge/naming/device/peripheral/dim.py
-  - regforge/resolve.py
+  - regforge/resolution/device/peripheral/peripheral.py
   - regforge/ir/device/peripheral/dim_origin.py
   - regforge/ir/device/peripheral/array_group.py
   - regforge/resolution/device/peripheral/dim.py
-  - regforge/resolution/device/peripheral/dim_origin.py
-  - regforge/resolution/device/peripheral/array_group.py
+  - regforge/validation/device/peripheral/dim_origin.py
+  - regforge/validation/device/peripheral/array_group.py
   - regforge/writers/html/device/peripheral/array_group.py
-  - regforge/layout.py
-  - regforge/check.py
+  - regforge/layout/block.py
+  - regforge/validation/device/device.py
+  - regforge/geometry/device/peripheral/register/register.py
+  - regforge/resolution/device/peripheral/cluster/cluster.py
 tests:
   - tests/readers/svd/whole_file/test_dim.py
-  - tests/resolve/test_dim.py
-  - tests/resolve/test_dim_origin.py
+  - tests/resolution/device/peripheral/test_expansion.py
+  - tests/resolution/device/peripheral/test_origins.py
   - tests/ir/device/peripheral/test_array_group.py
   - tests/resolution/device/peripheral/test_dim_resolution.py
-  - tests/resolution/device/peripheral/test_dim_origin_resolution.py
-  - tests/resolution/device/peripheral/test_array_group_resolution.py
+  - tests/validation/device/peripheral/test_dim_origin.py
+  - tests/validation/device/peripheral/test_array_group.py
   - tests/writers/html/device/peripheral/test_array_group_html.py
-  - tests/core/test_layout.py
-  - tests/check/test_address_math.py
+  - tests/layout/test_block.py
+  - tests/validation/device/test_device.py
   - tests/writers/c/test_arrays.py
   - tests/writers/html/device/peripheral/test_dim_html.py
+  - tests/geometry/device/peripheral/register/test_register.py
 ---
 
 # Arrays and copies

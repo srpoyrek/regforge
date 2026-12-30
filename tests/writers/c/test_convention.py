@@ -2,8 +2,8 @@
 
 import pytest
 
-from regforge.check import check_address_math
 from regforge.ir import Cluster, Device, Dim, Field, Peripheral, Register
+from regforge.validation import check_address_math
 from regforge.writers.base import EmitError
 from regforge.writers.c import CConvention, CWriter
 from regforge.writers.html import HtmlWriter

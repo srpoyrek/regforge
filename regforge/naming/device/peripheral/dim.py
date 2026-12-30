@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from regforge.ir import Dim
 
 
 class DimNaming:
@@ -60,3 +64,26 @@ class DimNaming:
     @staticmethod
     def valid_label(label: str) -> bool:
         return re.fullmatch(r"[A-Za-z0-9_]+", label) is not None
+
+    @classmethod
+    def normalized_labels(cls, dim: Dim) -> list[str]:
+        """Fit labels to the declared count and clean invalid identifier characters."""
+        source = dim.index or []
+        labels = list(source[: dim.length])
+        labels.extend(str(i) for i in range(len(labels), dim.length))
+        return [
+            label if cls.valid_label(label) else cls.clean_label(label, i)
+            for i, label in enumerate(labels)
+        ]
+
+    @staticmethod
+    def distinct_labels(labels: list[str]) -> list[str]:
+        """Use positional labels when the source repeats a name."""
+        if len(set(labels)) == len(labels):
+            return labels
+        return [str(i) for i in range(len(labels))]
+
+    @classmethod
+    def effective_labels(cls, dim: Dim) -> list[str]:
+        """Labels expected on the expanded copies of a declaration."""
+        return cls.distinct_labels(cls.normalized_labels(dim))

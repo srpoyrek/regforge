@@ -2,18 +2,18 @@
 code:
   - regforge/ir/device/peripheral/alternate_set.py
   - regforge/ir/device/peripheral/registers_of.py
-  - regforge/resolve.py
-  - regforge/layout.py
-  - regforge/check.py
+  - regforge/resolution/device/peripheral/alternate_set.py
+  - regforge/layout/slots.py
+  - regforge/validation/device/peripheral/alternate_set.py
   - regforge/naming/device/peripheral/alternate_set.py
   - regforge/writers/c/writer.py
 tests:
   - tests/ir/device/peripheral/test_alternate_set.py
   - tests/ir/device/peripheral/test_registers_of.py
-  - tests/resolve/test_alternates.py
-  - tests/resolve/test_alternate_groups.py
-  - tests/core/test_alternates_layout.py
-  - tests/check/test_alternates.py
+  - tests/resolution/device/peripheral/test_alternates.py
+  - tests/resolution/device/peripheral/test_alternate_groups.py
+  - tests/layout/test_slots.py
+  - tests/validation/device/peripheral/test_alternate_set.py
   - tests/writers/c/test_alternates.py
 ---
 

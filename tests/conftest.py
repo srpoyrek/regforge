@@ -11,7 +11,7 @@ import pytest
 
 from regforge.ir import Device
 from regforge.readers.svd import SvdReader
-from regforge.resolve import (
+from regforge.resolution import (
     apply_name_affixes,
     expand_dim,
     resolve_alternates,

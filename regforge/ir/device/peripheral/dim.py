@@ -21,7 +21,7 @@ class Dim:
     A peripheral, cluster, register or field carrying a ``Dim`` is a template:
     ``count`` copies of it exist, ``increment`` apart, and each copy's name is
     the template's name with ``%s`` replaced by one of :attr:`labels`. The
-    reader stores it as parsed; :func:`regforge.resolve.expand_dim` turns a
+    reader stores it as parsed; :func:`regforge.resolution.expand_dim` turns a
     ``%s`` template into its copies, and keeps a ``[%s]`` template as one
     element with ``dim`` still set so a writer can emit it as an array.
 

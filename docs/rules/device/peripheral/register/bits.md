@@ -1,15 +1,15 @@
 ---
 code:
-  - regforge/resolution/collision.py
+  - regforge/validation/collision.py
   - regforge/ir/device/peripheral/register/bit.py
-  - regforge/resolution/device/peripheral/register/bit.py
-  - regforge/resolution/collector.py
-  - regforge/check.py
+  - regforge/validation/device/peripheral/register/bit.py
+  - regforge/validation/collector.py
+  - regforge/validation/checks.py
 tests:
   - tests/ir/device/peripheral/register/test_bit.py
-  - tests/resolution/device/peripheral/register/test_bit_resolution.py
-  - tests/resolution/test_collision.py
-  - tests/resolution/test_collector.py
+  - tests/validation/device/peripheral/register/test_bit.py
+  - tests/validation/test_collision.py
+  - tests/validation/test_collector.py
 ---
 
 # Register bits

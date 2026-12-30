@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from markupsafe import Markup
 
+from regforge.geometry import register_address
 from regforge.ir import Peripheral
 from regforge.writers.html.context import ElementHtml, RenderContext
 from regforge.writers.html.device.device_facts import DeviceFacts
@@ -44,6 +45,9 @@ class RegisterHtml(ElementHtml):
     def render(self, peripheral: Peripheral, placed: PlacedRegister, facts: DeviceFacts) -> Markup:
         """The register's full block."""
         register = placed.register
+        address = placed.address
+        if address is None:
+            address = register_address(peripheral, placed.offset)
         notes = self._side_effects.notes(register)
         if register.protection is not None:
             notes.append(self._protection.text(register.protection))
@@ -58,7 +62,7 @@ class RegisterHtml(ElementHtml):
             path=path,
             display_name=display_name,
             offset=hex_(placed.offset, facts.offset_digits),
-            address=hex_(peripheral.base_address + placed.offset, facts.address_digits),
+            address=hex_(address, facts.address_digits),
             size=NO_VALUE if register.size is None else f"{register.size} bits",
             access=self._access.label(register.access),
             alternate_group=register.alternate_group,
@@ -87,6 +91,9 @@ class RegisterHtml(ElementHtml):
     def row(self, peripheral: Peripheral, placed: PlacedRegister, facts: DeviceFacts) -> Markup:
         """The register's line in its peripheral's summary table."""
         register = placed.register
+        address = placed.address
+        if address is None:
+            address = register_address(peripheral, placed.offset)
         return self._fill(
             "register_row.html.j2",
             anchor=facts.target(register, peripheral.name, placed.path),

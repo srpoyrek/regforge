@@ -1,14 +1,23 @@
-"""The rules of one declared alternate: which register a view may be another view of."""
+"""Select alternate register targets and connect views at a common offset."""
 
 from __future__ import annotations
 
-from regforge.finding import Finding, Severity
-from regforge.ir import Register
-from regforge.naming import DimNaming
-from regforge.resolution.base import Resolution
+from regforge.diagnostics import Finding, Rule, Severity
+from regforge.ir import (
+    AlternateSet,
+    Cluster,
+    Device,
+    Peripheral,
+    Register,
+)
+from regforge.naming import (
+    AlternateSetNaming,
+    DimNaming,
+)
+from regforge.traversal import walk_blocks
 
 
-class AlternateSetResolution(Resolution):
+class AlternateSetResolution(Rule):
     """One register's ``<alternateRegister>``, and whether the rules let it join that word."""
 
     def __init__(
@@ -132,3 +141,90 @@ class AlternateSetResolution(Resolution):
             )
             return None, findings
         return target, findings
+
+
+def _name_groups(
+    registers: list[Register], names: AlternateSetNaming, declared: set[int]
+) -> dict[int, Register]:
+    """Choose primary views and link only grouped duplicates sharing a location and shape."""
+    by_name: dict[str, list[Register]] = {}
+    for register in registers:
+        by_name.setdefault(register.name, []).append(register)
+    implied: dict[int, Register] = {}
+    for sharing in by_name.values():
+        if len(sharing) < 2:
+            continue
+        primary = next((r for r in sharing if not r.alternate_group), sharing[0])
+        for register in sharing:
+            if not register.alternate_group:
+                continue
+            register.name = names.view(register.name, register.alternate_group)
+            if (
+                register is not primary
+                and id(register) not in declared
+                and register.address_offset == primary.address_offset
+                and AlternateSetResolution.same_shape(register, primary)
+            ):
+                implied[id(register)] = primary
+    return implied
+
+
+def _link_alternates(
+    where: str, block: Peripheral | Cluster, affixes: tuple[str, str], findings: list[Finding]
+) -> list[AlternateSet]:
+    """Merge the declared and implied views of one block into sets, primary first."""
+    sets = block.alternate_sets
+    registers = [view for alternate_set in sets for view in alternate_set.views]
+    names = AlternateSetNaming(
+        (register.name for register in registers),
+        (cluster.name for cluster in block.clusters),
+        *affixes,
+    )
+    declared = {id(view) for group in sets if group.joins for view in group.views}
+    implied = _name_groups(registers, names, declared)
+    parent: dict[int, int] = {id(register): id(register) for register in registers}
+
+    def find(key: int) -> int:
+        while parent[key] != key:
+            parent[key] = parent[parent[key]]
+            key = parent[key]
+        return key
+
+    for alternate_set in sets:
+        for view in alternate_set.views[1:]:
+            parent[find(id(view))] = find(id(alternate_set.primary))
+    linked: set[int] = set()  # registers whose own declaration was accepted
+    for alternate_set in sets:
+        for register in alternate_set.views:
+            if alternate_set.joins is not None:
+                rules = AlternateSetResolution(register, alternate_set.joins, registers, where)
+                findings.extend(rules.findings())
+                target = rules.target()
+            else:
+                target = implied.get(id(register))
+            if target is None:
+                continue
+            linked.add(id(register))
+            parent[find(id(register))] = find(id(target))
+    groups: dict[int, list[Register]] = {}
+    for register in registers:
+        groups.setdefault(find(id(register)), []).append(register)
+    merged: list[AlternateSet] = []
+    for members in groups.values():
+        # The primary is the view nothing points away from; a cycle (A alt B,
+        # B alt A) has none, and file order decides.
+        primary = next((member for member in members if id(member) not in linked), members[0])
+        merged.append(AlternateSet((primary, *(m for m in members if m is not primary))))
+    return merged
+
+
+def resolve_alternates(device: Device) -> list[Finding]:
+    """Merge every ``alternateRegister`` into one set of views, block by block."""
+    findings: list[Finding] = []
+    for peripheral in device.peripherals:
+        affixes = (peripheral.prepend_to_name or "", peripheral.append_to_name or "")
+        for block in walk_blocks(peripheral):
+            block.owner.alternate_sets = _link_alternates(
+                block.path, block.owner, affixes, findings
+            )
+    return findings

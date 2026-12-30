@@ -1,6 +1,6 @@
 """AlternateSetResolution: whether a declared alternate may join that word."""
 
-from regforge.finding import Severity
+from regforge.diagnostics import Severity
 from regforge.ir import Dim, Register
 from regforge.resolution.device.peripheral.alternate_set import AlternateSetResolution
 

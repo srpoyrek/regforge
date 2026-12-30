@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from regforge.geometry import register_address
 from regforge.ir import AlternateSet, Cluster, Field, Peripheral, Register
 from regforge.naming import Identifier
 
@@ -45,7 +46,7 @@ class RegisterSite:
 
     @property
     def address(self) -> int:
-        return self.block.peripheral.base_address + self.offset
+        return register_address(self.block.peripheral, self.offset)
 
     @property
     def alternates(self) -> tuple[Register, ...]:

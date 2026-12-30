@@ -2,7 +2,7 @@
 code:
   - regforge/readers/svd/device/device.py
   - regforge/naming/device/cpu.py
-  - regforge/arch.py
+  - regforge/architecture/controller.py
   - regforge/writers/html/device/cpu.py
 tests:
   - tests/naming/device/test_device.py

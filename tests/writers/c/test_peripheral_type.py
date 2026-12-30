@@ -10,7 +10,7 @@ import re
 import pytest
 
 from regforge.ir import Access, Device, Peripheral, Register
-from regforge.resolve import resolve_defaults, resolve_derived
+from regforge.resolution import resolve_defaults, resolve_derived
 from regforge.writers.base import EmitError
 from regforge.writers.c import CWriter
 

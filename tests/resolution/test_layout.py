@@ -1,11 +1,6 @@
-"""The layout of the resolution classes: the tree of the IR, and their tests in the mirror.
+"""Check the resolution tree, its mirrors and compatibility exports."""
 
-A resolution class sits in the folder where the IR class whose rules it holds sits, device >
-peripheral > register > field > enumerated set, so the rules and the IR have one shape and the
-place of a class tells where its test is. Only the modules the classes share -- the base, the
-collision rule, the placeholder test and the collector -- stay at the top.
-"""
-
+import ast
 import importlib
 import inspect
 from pathlib import Path
@@ -18,7 +13,7 @@ MIRROR = Path(__file__).resolve().parent
 #: The elements that contain one another, from the top down.
 CHAIN = ("device", "peripheral", "register", "field", "enum_set")
 #: What the classes share; these stay at the top of the tree.
-SHARED = {"base", "collision", "placeholder", "collector"}
+SHARED = {"base", "collision", "placeholder", "collector", "inheritance"}
 
 
 def _modules() -> list[Path]:
@@ -74,8 +69,15 @@ def test_a_resolution_class_sits_where_the_ir_class_it_judges_sits(path):
 
 @pytest.mark.parametrize("path", _modules(), ids=_ids)
 def test_every_module_has_its_test_in_the_mirrored_folder(path):
-    folder = MIRROR / path.parent.relative_to(RESOLUTION)
-    assert (folder / _test_name(path)).is_file(), f"no {_test_name(path)} for {path} in {folder}"
+    source = ast.parse(path.read_text(encoding="utf-8"))
+    if any(isinstance(node, (ast.ClassDef, ast.FunctionDef)) for node in source.body):
+        folder = MIRROR / path.parent.relative_to(RESOLUTION)
+        assert (folder / _test_name(path)).is_file(), path
+    else:
+        module = importlib.import_module(_name(path))
+        aliases = [value for name, value in vars(module).items() if not name.startswith("_")]
+        assert aliases and all(callable(value) for value in aliases), path
+        assert (MIRROR.parent / "test_compatibility.py").is_file()
 
 
 @pytest.mark.parametrize("path", _rules(), ids=_ids)
@@ -85,13 +87,11 @@ def test_a_module_holds_at_most_one_public_class(path):
 
 def test_the_top_of_the_mirror_holds_only_the_tests_of_the_shared_modules():
     top = {path.name for path in MIRROR.glob("test_*.py")}
-    assert top == {f"test_{stem}.py" for stem in SHARED} | {"test_layout.py"}
+    assert top == {"test_inheritance.py", "test_placeholder.py", "test_layout.py"}
 
 
 def test_hardware_passes_are_independent_of_output_writers():
-    import ast
-
-    for path in [*_modules(), RESOLUTION.parent / "resolve.py", RESOLUTION.parent / "check.py"]:
+    for path in _modules():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
