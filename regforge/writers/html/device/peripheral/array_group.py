@@ -9,6 +9,7 @@ from markupsafe import Markup
 
 from regforge.ir import ArrayGroup, Cluster, Field, Peripheral, Register, compact
 from regforge.writers.html.context import ElementHtml
+from regforge.writers.html.device.device_facts import DeviceFacts
 from regforge.writers.html.wording import anchor
 
 T = TypeVar("T", Peripheral, Cluster, Register, Field)
@@ -17,7 +18,14 @@ T = TypeVar("T", Peripheral, Cluster, Register, Field)
 class ArrayGroupHtml(ElementHtml):
     """Describe expanded groups and kept arrays beside their detailed entries."""
 
-    def rows(self, elements: Sequence[T], parent: str = "", prefix: str = "") -> list[Markup]:
+    def rows(
+        self,
+        elements: Sequence[T],
+        parent: str = "",
+        prefix: str = "",
+        *,
+        facts: DeviceFacts | None = None,
+    ) -> list[Markup]:
         """Render each template once, with register links relative to its enclosing cluster."""
         if not any(e.origin is not None or e.dim is not None for e in elements):
             return []
@@ -27,22 +35,23 @@ class ArrayGroupHtml(ElementHtml):
                 first = item.copies[0]
                 dim = item.dim
                 template = prefix + item.template
-                names = item.names
+                copies = item.copies
             else:
                 if item.dim is None or not item.dim.array:
                     continue
                 first = item
                 dim = item.dim
                 template = prefix + item.name
-                names = (item.name,)
+                copies = (item,)
             members = []
-            for name in names:
+            for member in copies:
+                name = prefix + member.name
                 target = None
-                if isinstance(first, Peripheral):
-                    target = anchor(name)
-                elif isinstance(first, Register):
-                    target = anchor(parent, prefix + name)
-                members.append((target, prefix + name))
+                if isinstance(member, Peripheral):
+                    target = facts.target(member, name) if facts else anchor(name)
+                elif isinstance(member, Register):
+                    target = facts.target(member, parent, name) if facts else anchor(parent, name)
+                members.append((target, name))
             rows.append(
                 self._fill(
                     "array_group.html.j2",

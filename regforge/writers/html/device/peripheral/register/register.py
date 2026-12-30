@@ -51,9 +51,9 @@ class RegisterHtml(ElementHtml):
         cluster, separator, _ = placed.path.rpartition(".")
         return self._fill(
             "register.html.j2",
-            anchor=anchor(peripheral.name, placed.path),
+            anchor=facts.target(register, peripheral.name, placed.path),
             parent=peripheral.name,
-            parent_anchor=anchor(peripheral.name),
+            parent_anchor=facts.target(peripheral, peripheral.name),
             path=placed.path,
             display_name=register.display_name,
             offset=hex_(placed.offset, facts.offset_digits),
@@ -67,6 +67,10 @@ class RegisterHtml(ElementHtml):
             description=register.description,
             array_note=array,
             alternates=[
+                (facts.target(view, peripheral.name, cluster + separator + view.name), view.name)
+                for view in placed.alternate_views
+            ]
+            or [
                 (anchor(peripheral.name, cluster + separator + name), name)
                 for name in placed.alternates
             ],
@@ -81,7 +85,7 @@ class RegisterHtml(ElementHtml):
         register = placed.register
         return self._fill(
             "register_row.html.j2",
-            anchor=anchor(peripheral.name, placed.path),
+            anchor=facts.target(register, peripheral.name, placed.path),
             path=placed.path,
             offset=hex_(placed.offset, facts.offset_digits),
             size=NO_VALUE if register.size is None else f"{register.size} bits",

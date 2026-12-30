@@ -21,7 +21,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
 from ..arch import NVIC_REGISTER_BANKS, is_cortex_m
-from ..families import Family, cluster_signature, group_families
+from ..families import Family, cluster_signature, cluster_type_names, group_families
 from ..interrupts import all_interrupts, shared_vectors
 from ..ir import (
     Access,
@@ -98,24 +98,14 @@ def _member_type(register: Register) -> str:
 
 
 def _type_aliases(family: Family, taken: set[str]) -> list[Peripheral]:
-    """Instances of ``family`` that need a ``<name>_t`` alias for the shared type.
-
-    Every peripheral should have a type spelled after itself, so a signature does
-    not have to know that TIM2 and TIM3 share one layout. Two instances are
-    skipped:
-
-    * the one the type is *already* named after -- aliasing a typedef to itself
-      is legal only from C11 on, and these headers must compile as C89;
-    * one whose name another emitted type already claims. Nuvoton's M051 puts a
-      peripheral called ``GPIO`` in the ``GPIO_GCR`` group while a separate
-      ``GPIO`` group covers GP0..GP4, so the alias would redefine that group's
-      type. The group owns the name; the alias gives way.
-    """
-    return [
-        instance
-        for instance in family.instances
-        if instance.name.lower() != family.name.lower() and instance.name.lower() not in taken
-    ]
+    """Reserve each available alias as it is assigned, including within one family."""
+    aliases = []
+    for instance in family.instances:
+        name = instance.name.lower()
+        if name != family.name.lower() and name not in taken:
+            aliases.append(instance)
+            taken.add(name)
+    return aliases
 
 
 def _alias_map(families: list[Family]) -> dict[int, list[Peripheral]]:
@@ -123,9 +113,7 @@ def _alias_map(families: list[Family]) -> dict[int, list[Peripheral]]:
     taken = {family.name.lower() for family in families}
     aliases: dict[int, list[Peripheral]] = {}
     for family in families:
-        chosen = _type_aliases(family, taken)
-        taken.update(instance.name.lower() for instance in chosen)
-        aliases[id(family)] = chosen
+        aliases[id(family)] = _type_aliases(family, taken)
     return aliases
 
 
@@ -196,13 +184,21 @@ def _c_layout(
     type ``spf`` names -- ``_COUNT`` for arrays and buffer windows, ``_SIZE``
     for padding -- so the struct carries no literal number.
     """
+    used: set[str] = set()
+
+    def claim(name: str) -> str:
+        if name in used:
+            raise EmitError(f"{spf}: duplicate C member {name}")
+        used.add(name)
+        return name
+
     entries_out: list[dict] = []
     pad_index = 0
     buffer_index = 0
     for slot in entries:
         if slot.buffer:
             bits = _buffer_element_bits(slot.gap_bytes, bus_width)
-            name = f"BUFFER{buffer_index}"
+            name = claim(f"BUFFER{buffer_index}")
             entries_out.append(
                 {
                     "offset": slot.offset,
@@ -218,7 +214,7 @@ def _c_layout(
             )
             buffer_index += 1
         elif slot.is_reserved:
-            name = f"RESERVED{pad_index}"
+            name = claim(f"RESERVED{pad_index}")
             entries_out.append(
                 {
                     "offset": slot.offset,
@@ -235,7 +231,7 @@ def _c_layout(
             pad_index += 1
         elif slot.views:
             union = slot.union or ""
-            member = slot.name or union
+            member = claim(slot.name or union)
             suffix = _count_suffix(spf, union, slot.count)
             views = [
                 {
@@ -277,6 +273,7 @@ def _c_layout(
             )
         elif slot.cluster is not None:
             cluster = slot.cluster
+            claim(cluster.name)
             entries_out.append(
                 {
                     "offset": slot.offset,
@@ -294,7 +291,7 @@ def _c_layout(
         else:
             register = slot.register
             assert register is not None  # a non-reserved slot always carries a member
-            name = slot.name or register.name  # an unpacked array's element has its own
+            name = claim(slot.name or register.name)
             entries_out.append(
                 {
                     "offset": slot.offset,
@@ -356,7 +353,11 @@ def _cluster_types(
         if cluster is None:
             continue
         wanted = cluster.header_struct_name or cluster.name
-        key = (f"{type_base}_{wanted.lower()}", cluster_signature(cluster)[2:])
+        key = (
+            f"{type_base}_{wanted.lower()}",
+            cluster_signature(cluster)[2:],
+            cluster_type_names(cluster.clusters),
+        )
         if key in shared:
             cluster_names[id(cluster)], cluster_tags[id(cluster)] = shared[key]
             continue
@@ -670,6 +671,24 @@ def _array_indices(peripheral: Peripheral) -> list[dict]:
     return result
 
 
+def _check_accessors(prefix: str, families: list[Family], accessors: dict[int, list[dict]]) -> None:
+    """Reject ambiguous instance and register macros after folding case and joining paths."""
+    owners: dict[str, str] = {}
+
+    def claim(symbol: str, path: str) -> None:
+        if symbol in owners:
+            raise EmitError(f"{path}: C macro {symbol} already names {owners[symbol]}")
+        owners[symbol] = path
+
+    for family in families:
+        for instance in family.instances:
+            stem = prefix + instance.name.upper()
+            claim(stem, instance.name)
+            claim(stem + "_BASE", f"the base address of {instance.name}")
+            for item in accessors[id(family)]:
+                claim(f"{stem}_{item['name'].upper()}", f"{instance.name}.{item['label']}")
+
+
 class CWriter(Writer):
     """Writer that emits a C register header."""
 
@@ -783,6 +802,7 @@ class CWriter(Writer):
             accessors[id(family)] = _accessors(
                 source, spf, cluster_tags, _unpacked_registers(entries), _union_views(entries)
             )
+        _check_accessors(prefix, families, accessors)
         array_indices = {id(p): _array_indices(p) for p in device.peripherals}
 
         template = self._env.get_template("header.h.j2")

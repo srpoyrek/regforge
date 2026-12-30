@@ -1,20 +1,4 @@
-"""Peripheral families: which peripherals share one emitted C type.
-
-A family key is the ``derivedFrom`` chain root's ``groupName`` (else its name),
-so peripherals linked by ``derivedFrom`` and peripherals merely sharing a
-``groupName`` both collapse to one family. But we do not *trust* the members
-match: ``groupName`` is a label, not a claim -- vendors apply it to genuinely
-different silicon (STM32's advanced TIM1 has ``RCR``/``BDTR`` that general-purpose
-TIM2..5 lack, all ``groupName=TIM``). So we structurally compare register layouts
-and split divergent members into their own types. A member that declares its own
-``headerStructName`` is likewise its own type: the vendor named a struct for it.
-
-When a group splits, the **largest** structurally-identical subgroup keeps the
-plain family name; outliers get their own name -- matching how engineers already
-talk ("the timers" vs "the advanced timer"). The split is recorded as a ``note``
-on the kept family so the emitter can surface it. Reusable by the C writer, the
-docs generator, diff mode, and the linter.
-"""
+"""Choose one C type per compatible set of peripherals and honour requested type names."""
 
 from __future__ import annotations
 
@@ -25,16 +9,7 @@ from .ir import AlternateSet, Cluster, Device, Peripheral, Register
 
 @dataclass
 class Family:
-    """A group of peripherals that share one emitted C type.
-
-    Attributes:
-        name: the family/type name -- the root's ``groupName`` if it has one,
-            otherwise the root peripheral's name.
-        type_source: the peripheral whose registers define the shared type.
-        instances: every peripheral emitted as an instance of that type.
-        note: for the family a divergent group split into, a human-readable
-            record of the split (which members went which way, first difference).
-    """
+    """A named type with its defining peripheral, instances and any split or rename note."""
 
     name: str
     type_source: Peripheral
@@ -61,15 +36,7 @@ def _family_key(peripheral: Peripheral, by_name: dict[str, Peripheral]) -> str:
 
 
 def family_name(source: Peripheral, fallback: str) -> str:
-    """The emitted type name for a type: what the vendor asked for, else ``fallback``.
-
-    One precedence, written once: ``headerStructName`` (the vendor named the
-    struct) -> the family label from the ``derivedFrom``/``groupName`` machinery
-    -> the defining peripheral's own name. Infineon needs the first rung --
-    ``CAN_NODE0`` carries ``groupName=CAN`` because it is a CAN thing, but its
-    struct is a CAN *node*, and naming it ``can_t`` is wrong. Cypress needs it
-    too, where ``DW0`` alone would name the type after instance zero.
-    """
+    """An explicit headerStructName or expanded dimName takes priority over the fallback."""
     return source.header_struct_name or fallback
 
 
@@ -111,17 +78,7 @@ def cluster_signature(cluster: Cluster) -> tuple:
 
 
 def layout_signature(peripheral: Peripheral) -> tuple:
-    """A hashable key for a peripheral's emitted struct shape.
-
-    Two peripherals share a C type exactly when this matches: the same registers
-    at the same offsets, sizes, access (access drives the member's const-ness)
-    and array shape, the same clusters with the same contents, *and* the same
-    declared footprint. The blocks belong here because they shape the struct as
-    surely as the registers do -- a ``buffer`` block is a member, a ``reserved``
-    block is padding, and the ``registers`` block sets the asserted size.
-    Identical registers behind different blocks are different types, and
-    merging them would size one from the other's footprint.
-    """
+    """Compare register, cluster and block layout independently of requested C type names."""
     registers = _register_signatures(peripheral.alternate_sets)
     clusters = tuple(
         cluster_signature(cluster)
@@ -162,15 +119,26 @@ def first_divergence(left: tuple, right: tuple) -> str:
     return "layout"
 
 
-def group_families(device: Device) -> list[Family]:
-    """Group peripherals into families that share one C type, verifying layout.
+def cluster_type_names(clusters: list[Cluster]) -> tuple:
+    """The requested nested C types in the same offset order as the layout signature."""
+    return tuple(
+        ((c.header_struct_name or c.name).lower(), cluster_type_names(c.clusters))
+        for c in sorted(clusters, key=lambda c: c.address_offset)
+    )
 
-    Peripherals are grouped by family key; members are then bucketed by register
-    layout. A single bucket is one clean family. Multiple buckets is a split: the
-    largest bucket keeps the family name, outliers are named after themselves, and
-    every family the split produced carries a ``note``: the kept one records the
-    split, each outlier says where it parts from the kept one.
-    """
+
+def _split_reason(left: Peripheral, right: Peripheral) -> tuple[str, str]:
+    """Distinguish a change to the register map from a request for a different type."""
+    a, b = layout_signature(left), layout_signature(right)
+    if a != b:
+        return "layout", first_divergence(a, b)
+    if (left.header_struct_name or None) != (right.header_struct_name or None):
+        return "type name", "headerStructName"
+    return "type name", "cluster type name"
+
+
+def group_families(device: Device) -> list[Family]:
+    """Group by root label, then split by layout and requested type names."""
     by_name = {peripheral.name: peripheral for peripheral in device.peripherals}
 
     groups: dict[str, list[Peripheral]] = {}
@@ -179,14 +147,14 @@ def group_families(device: Device) -> list[Family]:
 
     families: list[Family] = []
     for key, members in groups.items():
-        # Keyed on layout *and* the requested struct name: a peripheral that
-        # declares its own headerStructName has asked for its own struct, even
-        # where its registers match a sibling's.
         buckets: dict[tuple, list[Peripheral]] = {}
         for member in members:
-            buckets.setdefault((layout_signature(member), member.header_struct_name), []).append(
-                member
+            signature = (
+                layout_signature(member),
+                member.header_struct_name or None,
+                cluster_type_names(member.clusters),
             )
+            buckets.setdefault(signature, []).append(member)
 
         if len(buckets) == 1:
             (bucket,) = buckets.values()
@@ -200,39 +168,31 @@ def group_families(device: Device) -> list[Family]:
             )
             continue
 
-        # Divergent group: largest identical subgroup keeps the name (stable sort
-        # keeps declaration order among equal-sized subgroups).
+        # A matching instance wins even when another member supplies its layout.
         subgroups = sorted(buckets.values(), key=len, reverse=True)
         sources = [next((m for m in g if m.derived_from is None), g[0]) for g in subgroups]
-        # The plain group name goes to the subgroup whose own peripheral carries
-        # it -- STM32 ships FPU beside FPU_CPACR, both groupName=FPU. Without
-        # this the outlier is named after itself, which *is* the group name, and
-        # two families are emitted under one name (a duplicate C typedef).
-        keeper = next((i for i, s in enumerate(sources) if s.name.lower() == key.lower()), 0)
+        keeper = next(
+            (
+                i
+                for i, group in enumerate(subgroups)
+                if any(p.name.lower() == key.lower() for p in group)
+            ),
+            0,
+        )
         summary = " | ".join(",".join(m.name for m in group) for group in subgroups)
-        differ_at = first_divergence(
-            layout_signature(subgroups[0][0]), layout_signature(subgroups[1][0])
-        )
-        note = (
-            f"family {key}: split {len(subgroups)} ways by layout "
-            f"({summary}); first differs at {differ_at}"
-        )
         kept = sources[keeper]
         for index, (group, source) in enumerate(zip(subgroups, sources)):
-            member_note = note
-            if index != keeper:
-                # An outlier's section says which member it parted from and
-                # where, so its reader need not hunt for the kept family's note.
-                own = first_divergence(layout_signature(kept), layout_signature(source))
-                member_note = (
-                    f"family {key}: split {len(subgroups)} ways by layout ({summary}); "
-                    f"{source.name} first differs from {kept.name} at {own}"
-                )
+            if index == keeper:
+                reason, difference = _split_reason(kept, sources[1 if keeper == 0 else 0])
+                detail = f"first differs at {difference}"
+            else:
+                reason, difference = _split_reason(kept, source)
+                detail = f"{source.name} first differs from {kept.name} at {difference}"
+            member_note = (
+                f"family {key}: split {len(subgroups)} ways by {reason} ({summary}); {detail}"
+            )
             families.append(
                 Family(
-                    # Each subgroup takes the vendor's name when it has one; the
-                    # namesake subgroup otherwise keeps the plain group label and
-                    # the rest fall back to their own root's name.
                     name=family_name(source, key if index == keeper else source.name),
                     type_source=source,
                     instances=tuple(group),

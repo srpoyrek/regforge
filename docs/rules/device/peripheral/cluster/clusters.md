@@ -91,10 +91,9 @@ A single cluster is asserted against its extent instead of a stride; see Rule 1.
 
 ## Rule 3: the type is named inside the family
 
-`<family>_<cluster>`, the cluster's `headerStructName` replacing its name when
-given, nested clusters appending theirs. Clusters with the same wanted name and
-the same contents share one type. The full rule is
-[naming.md](../naming.md#rule-4-a-clusters-type-is-named-inside-its-family).
+A cluster `CH` in `DMA` normally uses `dma_ch_t`. A `headerStructName` or
+`dimName` of `Port` gives it `dma_port_t`. Its member stays `CH`. A nested
+`SUB` then uses `dma_port_sub_t`. See the [cluster naming rules](../naming.md#rule-4-a-clusters-type-is-named-inside-its-family).
 
 ## Rule 4: the inheritance chain gains a rung
 

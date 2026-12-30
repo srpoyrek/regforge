@@ -51,7 +51,7 @@ Each family ([families.md](peripheral/families.md)) is one section, and within i
 4. The family struct, then its asserts: member offsets, array element sizes,
    union sizes, the struct size
    ([targets/c.md](../targets/c.md#what-is-not-asserted)).
-5. Per-instance type aliases, when the family has several instances.
+5. [Instance aliases](../targets/c.md#aliases) for available names, even in a family of one.
 6. One sub-section per instance: base address, typed instance macro,
    interrupt links, then a macro group per register in layout order (the
    accessor, reset value and mask, fields and their enumerated values), and

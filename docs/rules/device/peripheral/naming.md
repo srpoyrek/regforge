@@ -1,343 +1,97 @@
 # Naming rules
 
-**Read from:** [`prependToName`, `appendToName`, `groupName`, `headerStructName`, `derivedFrom`](../../formats/svd.md#peripheral) &nbsp;·&nbsp; **Emitted as:** [HTML register entries](../../targets/html.md) and [C type names and aliases](../../targets/c.md#type-names)
+In [DemoMCU](../../targets/html.md#read-an-array), one template defines two peripherals.
+
+| Where | Name | Meaning |
+|---|---|---|
+| [SVD](../../formats/svd.md#arrays) | `PWM%s` | Replace `%s` with `A` and `B` to get `PWMA` and `PWMB` |
+| HTML | `PWMA.DT0` | Register `DT0` inside `PWMA` |
+| [C type](../../targets/c.md#type-names) | `dc_pwm_t` | Struct shared by both peripherals |
+| [C macro](../../targets/c.md#instance-names) | `DC_PWMA_DT0` | Access to that register |
 
 ## Register prefixes and suffixes
 
-The [peripheral](../../formats/svd.md#peripheral) owns `prependToName` and
-`appendToName`. They wrap each register name, including registers inside
-nested clusters. Cluster names and field names stay unchanged.
+Regforge expands [arrays](arrays.md), resolves [inheritance](derived.md) and
+[alternate views](alternates.md), then adds the peripheral's prefix and suffix once.
 
-| Register | `prependToName` | `appendToName` | Result |
-|---|---|---|---|
-| `RELOAD` | `WDT_` | absent | `WDT_RELOAD` |
-| `CTRL` | `UART_` | `_REG` | `UART_CTRL_REG` |
+| Input | Register name |
+|---|---|
+| `CTRL` with `prependToName=UART_` and `appendToName=_REG` | `UART_CTRL_REG` |
+| `CH.CTRL` with the same settings | `CH.UART_CTRL_REG` |
+| `R%s` with labels `A,B` and prefix `P_` | `P_RA`, `P_RB` |
+| Two `DR` registers, one in group `Cal`, with prefix `P_` | `P_DR`, `P_DR_Cal` |
 
-A derived peripheral inherits each omitted prefix or suffix independently.
-In [DemoMCU](../../targets/html.md#registers-to-explore), `WDT1` keeps its own
-`RELOAD` register and inherits `WDT_` from `WDT0`, giving `WDT1.WDT_RELOAD`.
-regforge resolves `derivedFrom` and [alternate views](alternates.md) before
-applying the prefix and suffix, so references use the original names.
-
-Code: `regforge/resolve.py` (`apply_name_affixes`).
-Tests: `tests/resolve/test_name_affixes.py`.
+- Include separators yourself. Prefix `UART` plus `CTRL` gives `UARTCTRL`.
+- Cluster and field names stay unchanged. HTML shows `displayName` beside the register name.
+- A derived peripheral inherits each missing or blank affix independently. `WDT1` declares `RELOAD` and inherits `WDT_`, giving `WDT1.WDT_RELOAD`.
 
 ## Type names
 
-The examples below show how the C writer names types and peripheral aliases.
-
-Code: `regforge/families.py` (`family_name`, `group_families`, `_uniquify`),
-`regforge/writers/c.py` (`_type_aliases`, `_alias_map`).
-Tests: `tests/core/test_header_struct_name.py`,
-`tests/core/test_type_name_collisions.py`.
+In [CMSIS-SVD](https://open-cmsis-pack.github.io/svd-spec/latest/elem_peripherals.html),
+`groupName` labels a group and `headerStructName` requests a C type name.
+Regforge checks [which members can share a type](families.md).
+Examples below omit the device prefix. With `headerDefinitionsPrefix=DC_`,
+`uart_t` becomes `dc_uart_t`.
 
 ## Rule 1: type name precedence
 
-The type name is taken from the first of these that is present:
+For an unsplit family, take the first nonblank name in this table.
 
-1. [`headerStructName`](../../formats/svd.md#peripheral) on the chain root
-2. [`dimName`](../../formats/svd.md#arrays) on the template the chain root was expanded from
-3. [`groupName`](../../formats/svd.md#peripheral) on the chain root
-4. the chain root's own name
-
-`headerStructName` sets the type name only. Which peripherals share a type is decided
-by layout (see [families.md](families.md)).
-
-Peripherals expanded from a `<dim>` template (`UART%s`) take the pattern's stem,
-`UART`, as their `groupName` when they have none, so the copies share one type
-named after the stem; a declared `groupName` or `headerStructName` still wins.
-See [arrays.md](arrays.md#rule-5-peripheral-copies-form-one-family).
-
-### Example
-
-Input — read as [CMSIS-SVD](../../formats/svd.md#peripheral):
-
-```xml
-<peripheral>
-  <name>CAN_NODE0</name>
-  <groupName>CAN</groupName>
-  <headerStructName>CAN_NODE</headerStructName>
-```
-
-Output:
-
-```c
-typedef struct {
-    volatile uint32_t NCR;  /* 0x00 */
-    volatile uint32_t NSR;  /* 0x04 */
-} can_node_t;
-```
-
-Complete versions: [the whole SVD](../../formats/svd.md#naming-precedence) and
-[the whole header](../../targets/c.md#naming-precedence).
-
-Without the rule the type would be `can_t`, taken from `groupName`. In Infineon
-XMC files, `CAN_NODE0` and `CAN_MO` both use `groupName=CAN` but are different
-structs, so `groupName` is not specific enough to name either one.
-
-### All combinations
-
-| `groupName` | `headerStructName` | type name |
+| Priority | Example | C type |
 |---|---|---|
-| absent | absent | `P0` |
-| `GRP` | absent | `GRP` |
-| absent | `HSN` | `HSN` |
-| `GRP` | `HSN` | `HSN` |
-| `""` | absent | `P0` |
-| absent | `""` | `P0` |
-| `GRP` | `""` | `GRP` |
+| 1. `headerStructName` | `CAN_NODE0` requests `CAN_NODE` in group `CAN` | `can_node_t` |
+| 2. `dimName` | `UART%s` requests `Serial` | `serial_t` |
+| 3. Base peripheral's `groupName` | `UART0` in group `UART` | `uart_t` |
+| 4. Template name without the placeholder | `PWM%s` | `pwm_t` |
+| 5. Base peripheral's name | `ADC0` | `adc0_t` |
 
-`<headerStructName></headerStructName>` parses as `None`. A value of only
-whitespace parses as `""`. Both are skipped.
-
-### Corner cases
-
-Each case below is the actual generated output.
-
-**The base declares `headerStructName` and the derived peripheral does not.**
-The derived one inherits it, so both instances are the same type. In nRF files only `SPIM0`
-declares `headerStructName`; `SPIM1` and `SPIM2` use [`derivedFrom`](../../formats/svd.md#peripheral). Without
-inheritance they would fall to their own names, `spim1_t` and `spim2_t`, and the
-shared type would not be shared.
-
-Input — read as [CMSIS-SVD](../../formats/svd.md#peripheral):
-
-```xml
-<peripheral>
-  <name>SPIM0</name><groupName>SPIM</groupName><baseAddress>0x40003000</baseAddress>
-  <headerStructName>SPIM</headerStructName>
-  <registers>
-    <register><name>ENABLE</name><addressOffset>0x500</addressOffset></register>
-  </registers>
-</peripheral>
-<peripheral derivedFrom="SPIM0">
-  <name>SPIM1</name><groupName>SPIM</groupName><baseAddress>0x40004000</baseAddress>
-</peripheral>
-```
-
-Output — emitted as [C](../../targets/c.md#aliases):
-
-```c
-} spim_t;
-typedef spim_t spim0_t;
-typedef spim_t spim1_t;
-#define SPIM0 ((spim_t *)(uintptr_t)SPIM0_BASE)
-#define SPIM1 ((spim_t *)(uintptr_t)SPIM1_BASE)
-```
-
-**The derived peripheral declares `headerStructName` and the base does not.**
-
-Input — read as [CMSIS-SVD](../../formats/svd.md#peripheral):
-
-```
-A0            registers: R                       (no headerStructName)
-A1  derivedFrom=A0                               headerStructName=LATE
-```
-
-`A1` takes `A0`'s registers, so their layouts match. But `A1` has named its own
-struct, and a peripheral that names a struct gets one.
-
-Output — emitted as [C](../../targets/c.md#type-names):
-
-```c
-} a0_t;                /* A0 */
-} late_t;              /* A1 */
-typedef late_t a1_t;
-```
-
-Two types, not one. `A0` keeps its own name because it asked for nothing, and
-`A1` gets the name it asked for.
-
-**Both peripherals declare one, and they differ.**
-
-Input — read as [CMSIS-SVD](../../formats/svd.md#peripheral):
-
-```
-T0   groupName=T   registers: R   headerStructName=TEE
-T1   groupName=T   registers: R   headerStructName=OTHER
-```
-
-Same group, same registers, but each names its own struct.
-
-Output — emitted as [C](../../targets/c.md#type-names):
-
-```c
-} tee_t;               /* T0 */
-typedef tee_t t0_t;
-
-} other_t;             /* T1 */
-typedef other_t t1_t;
-```
-
-Two structs, because the source asked for two. Matching registers are not enough
-to merge them when the vendor has given each one a name.
-
-**Two unrelated peripherals declare the same `headerStructName`.**
-
-Input — read as [CMSIS-SVD](../../formats/svd.md#peripheral):
-
-```
-X   registers: R      headerStructName=SHARED
-Y   registers: R, S   headerStructName=SHARED
-```
-
-Different registers, so they are different structs. Both ask for the name
-`SHARED`, and only one type can have it.
-
-Output — emitted as [C](../../targets/c.md#type-names):
-
-```c
-} shared_t;            /* X */
-typedef shared_t x_t;
-
-} y_t;                 /* Y -- SHARED was taken, so it uses its own name */
-```
-
-The first one gets the requested name; the second falls back under Rule 3.
+A derived peripheral inherits the base's type request only when it inherits the
+layout and has no request of its own. See the [CAN example](../../targets/c.md#naming-precedence).
 
 ## Rule 2: naming the types when one group becomes several
 
-A `groupName` says several peripherals belong together. regforge checks whether
-they actually have the same registers, and when they do not it emits a separate
-struct for each different layout (see [families.md](families.md)). That leaves a
-naming problem: there is one group label and now more than one type, so they
-cannot all be called after the group.
+Each set keeps its requested type name if present. For the group label, apply the first matching rule.
 
-The rule: if one of those peripherals has a `<name>` equal to the group label,
-its type is called after the group. Every other type is called after its own
-peripheral.
+| Which set gets the label? | Example |
+|---|---|
+| Contains an instance named like the group, ignoring case | [`FPU`](../../targets/c.md#one-group-becoming-two-types) gets `fpu_t`, even if its set is smaller. |
+| Largest set | `TIM2` and `TIM3` share `tim_t`. `TIM1` has an extra register and gets `tim1_t`. |
+| First declared set | For a tie between `A` and `B` in group `G`, declaring `A` first gives it `g_t`. |
 
-### Example
-
-STM32F7 has two peripherals, both `groupName=FPU`, with different registers:
-
-```
-FPU         registers: FPCCR, FPCAR, FPDSCR
-FPU_CPACR   register:  CPACR
-```
-
-Output:
-
-```c
-typedef struct {
-    volatile uint32_t CPACR;  /* 0x00 */
-} fpu_cpacr_t;
-
-typedef struct {
-    volatile uint32_t FPCCR;  /* 0x00 */
-    volatile uint32_t FPCAR;  /* 0x04 */
-} fpu_t;
-```
-
-Complete versions: [the whole SVD](../../formats/svd.md#one-group-becoming-two-types)
-and [the whole header](../../targets/c.md#one-group-becoming-two-types).
-
-Without the rule, `FPU_CPACR` takes the group label and `FPU` is named after
-itself, which is also `FPU` — two types called `fpu_t`, which the compiler
-rejects as a redefinition.
-
-### Corner cases
-
-**No peripheral is named after the group.**
-
-Input — read as [CMSIS-SVD](../../formats/svd.md#peripheral):
-
-```
-TIM1   groupName=TIM   registers: CR1, ARR, RCR
-TIM2   groupName=TIM   registers: CR1, ARR
-TIM3   groupName=TIM   registers: CR1, ARR
-```
-
-`TIM2` and `TIM3` have the same registers. `TIM1` has an extra one, so it cannot
-share their struct. No peripheral is called `TIM`.
-
-Output — emitted as [C](../../targets/c.md#type-names):
-
-```c
-} tim_t;               /* TIM2 and TIM3 */
-typedef tim_t tim2_t;
-typedef tim_t tim3_t;
-
-} tim1_t;              /* TIM1 */
-```
-
-Nothing matches the label `TIM`, so it goes to the larger set, and `TIM1` is
-named after itself.
-
-**A peripheral is named after the group, but it is in the smaller set.**
-
-Input — read as [CMSIS-SVD](../../formats/svd.md#peripheral):
-
-```
-CAN_MO0   groupName=CAN   registers: MOFCR, MOFGPR
-CAN_MO1   groupName=CAN   registers: MOFCR, MOFGPR
-CAN_MO2   groupName=CAN   registers: MOFCR, MOFGPR
-CAN       groupName=CAN   register:  CLC
-```
-
-Three peripherals share one layout; `CAN` has a different one. A peripheral
-*is* called `CAN`.
-
-Output — emitted as [C](../../targets/c.md#type-names):
-
-```c
-} can_mo0_t;           /* CAN_MO0, CAN_MO1, CAN_MO2 */
-typedef can_mo0_t can_mo1_t;
-typedef can_mo0_t can_mo2_t;
-
-} can_t;               /* CAN */
-```
-
-The label `CAN` goes to the peripheral called `CAN`, even though it is alone
-against three. Size is only used when nothing matches the label.
-
-**Nothing matches the label and the sets are the same size.**
-
-Input — read as [CMSIS-SVD](../../formats/svd.md#peripheral):
-
-```
-AAA   groupName=GRP   registers: R
-BBB   groupName=GRP   registers: R, S
-```
-
-No peripheral is called `GRP`, and neither set is larger, so neither rule
-decides. The label goes to whichever peripheral appears first in the file:
-
-```
-AAA declared first  ->  GRP is AAA's type, BBB's type is bbb_t
-BBB declared first  ->  GRP is BBB's type, AAA's type is aaa_t
-```
-
-Reordering the peripherals in the source therefore changes which type is called
-`grp_t`. Every other case is decided by the peripheral names, so this is the
-only one where declaration order is used.
+Other sets use their [defining peripheral](families.md#rule-4-which-peripheral-defines-the-type).
 
 ## Rule 3: every emitted type name is unique
 
-Each family becomes one typedef. Two typedefs with the same name is a
-redefinition error. Names are compared without case, because the writer
-lowercases them.
+C type names use lowercase. Reserve family names first, then [instance aliases](../../targets/c.md#aliases), then cluster types.
 
-If two families want one name, the second falls back to its root instance's
-name, then to a numeric suffix. The family records the rename in its note, which
-is printed in the header.
+- If unrelated `X` and `Y` both request `SHARED`, the first gets `shared_t`. The second tries `y_t`, then `shared_2_t`, `shared_3_t` and so on.
+- Even one instance can get an alias such as `typedef uart_t uart0_t;`. Skip names already in use.
 
 ## Rule 4: a cluster's type is named inside its family
 
-A cluster becomes a struct type of its own. Its name is the family's name, then
-the cluster's [`headerStructName`](../../formats/svd.md#cluster) or, when absent, the
-cluster's own name; a nested cluster appends its name to its parent's:
+Append the first available name to the parent type stem. Try `headerStructName`, `dimName`, then the template stem or cluster name.
 
-```
-DMA  cluster CH                            ->  dma_ch_t
-DMA  cluster CH  headerStructName=CHANNEL  ->  dma_channel_t
-DMA  cluster CH  nested cluster SUB        ->  dma_ch_sub_t
-```
+| Cluster in `DMA` | C type | Member |
+|---|---|---|
+| `CH` | `dma_ch_t` | `CH` |
+| `CH` with `headerStructName=CHANNEL` | `dma_channel_t` | `CH` |
+| `SUB` inside that renamed cluster | `dma_channel_sub_t` | `SUB` |
+| `CH%s` with `dimName=Port` | `dma_port_t` | `CH0`, `CH1` |
 
-The family prefix keeps the vendor habit of calling every channel block `CH`
-from colliding across peripherals. Two clusters of one family asking for the
-same name fall back to the cluster's own name, then to a numeric suffix, as in
-Rule 3. Copies expanded from a `CH%s` template share one type named after the
-stem, `dma_ch_t`, with members `CH0`, `CH1`, ... The member itself always keeps
-the cluster's own name; only the type is renamed. Spelled as C in
-[targets/c.md](../../targets/c.md#cluster-members).
+[Clusters](cluster/clusters.md) with matching type names and shapes share a
+definition. On conflict, try the member name, then a numeric suffix.
+
+## Duplicate register names
+
+Peripheral names must be unique in the device. Register and cluster names must
+be unique within their block. Both `CH0.CTRL` and `CH1.CTRL` are valid.
+
+| Conflict | Result |
+|---|---|
+| A generated alternate would reuse `DR_Cal` | Keep the original. Name the new view `DR_Cal_2`. |
+| A literal `R0` and `R%s` both produce `R0` | Report both offsets. HTML keeps both labels with links `#P.R0` and `#P.R0:2`. |
+| `P.CH.CTRL` and `P.CH_CTRL` both produce `P_CH_CTRL` | HTML keeps separate paths. C generation stops with exit code 4. |
+
+Code: `regforge/resolve.py`, `regforge/families.py`, `regforge/check.py`, `regforge/writers/c.py`, `regforge/writers/html/device/device_facts.py`.
+
+Tests: `tests/resolve/test_name_affixes.py`, `tests/core/test_header_struct_name.py`, `tests/core/test_type_name_collisions.py`, `tests/check/test_names.py`, `tests/writers/html/test_html_writer.py`.

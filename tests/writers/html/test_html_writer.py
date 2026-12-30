@@ -108,3 +108,55 @@ def test_zero_stride_field_array_reports_overlap_and_still_writes_html(tmp_path)
     assert "error: P.R.F" in result.stderr and "overlap" in result.stderr
     html = output.read_text(encoding="utf-8")
     assert 'class="field">F[0]' in html and 'class="field">F[2]' not in html
+
+
+def test_an_array_copy_and_literal_register_keep_their_names_and_get_distinct_links(tmp_path):
+    source = tmp_path / "names.svd"
+    source.write_text(
+        "<device><name>D</name><addressUnitBits>8</addressUnitBits><width>32</width>"
+        "<size>32</size><access>read-write</access><peripherals><peripheral>"
+        "<name>P</name><baseAddress>0</baseAddress><registers>"
+        "<register><name>R0</name><addressOffset>0</addressOffset></register>"
+        "<register><dim>2</dim><dimIncrement>4</dimIncrement><name>R%s</name>"
+        "<addressOffset>4</addressOffset></register></registers></peripheral></peripherals></device>",
+        encoding="utf-8",
+    )
+    for extension, expected in [("html", 0), ("h", 4)]:
+        target = tmp_path / f"device.{extension}"
+        result = subprocess.run(
+            [sys.executable, "-m", "regforge", str(source), "-o", str(target)],
+            text=True,
+            capture_output=True,
+        )
+        assert result.returncode == expected
+        assert "P.R0: duplicate name at offsets 0x0 and 0x4" in result.stderr
+        if extension == "html":
+            page = target.read_text(encoding="utf8")
+            assert page.count('id="P.R0"') == page.count('id="P.R0:2"') == 1
+            assert page.count('href="#P.R0:2">R0</a>') == 2
+            assert 'href="#P.R0:2">R0</a>,' in page
+        else:
+            assert "duplicate C member R0" in result.stderr and not target.exists()
+
+
+def test_ambiguous_paths_link_to_the_specific_alternate_and_parent():
+    from regforge.ir import AlternateSet, Device, Peripheral, Register
+
+    def peripheral(address):
+        return Peripheral(
+            "P",
+            address,
+            alternate_sets=[
+                AlternateSet((Register("DR", 0),)),
+                AlternateSet((Register("DR", 4), Register("RAW", 4))),
+            ],
+        )
+
+    device = Device("Chip", peripherals=[peripheral(0), peripheral(0x100)])
+    html = HtmlWriter().render(device)
+    ids = re.findall(r' id="([^"]+)"', html)
+    assert len(ids) == len(set(ids))
+    assert 'href="#P:2"' in html
+    assert 'Shares this address with <a href="#P.DR:2">DR</a>' in html
+    assert 'Shares this address with <a href="#P.DR:4">DR</a>' in html
+    assert html == HtmlWriter().render(device)

@@ -220,3 +220,61 @@ def test_single_cluster_ending_mid_word_is_sized_to_its_alignment():
     )
     output = _render(_dma(cluster))
     assert "#define DC_DMA_STAT_SIZE (0x00000008UL)" in _squash(output)
+
+
+def test_distinct_nested_type_requests_survive_outer_family_grouping():
+    def dma(name, base, requested):
+        sub = Cluster("SUB", 0, header_struct_name=requested, registers=[Register("R", 0, size=32)])
+        return Peripheral(name, base, group_name="DMA", clusters=[Cluster("CH", 0, clusters=[sub])])
+
+    output = _render(dma("DMA0", 0, "Port"), dma("DMA1", 0x100, "Channel"))
+    assert "} dc_dma_ch_port_t;" in output
+    assert "} dc_dma1_ch_channel_t;" in output
+    assert "by type name" in output and "cluster type name" in output
+
+
+def test_same_parent_type_with_different_nested_requests_is_not_reused():
+    def block(name, offset, requested):
+        sub = Cluster("SUB", 0, header_struct_name=requested, registers=[Register("R", 0, size=32)])
+        return Cluster(name, offset, header_struct_name="Port", clusters=[sub])
+
+    output = _render(_dma(block("A", 4, "Left"), block("B", 8, "Right")))
+    assert "} dc_dma_port_left_t;" in output and "} dc_dma_b_right_t;" in output
+
+
+def test_instance_alias_has_priority_over_a_cluster_type():
+    channel = Cluster("CH", 4, registers=[Register("R", 0, size=32)])
+    other = Peripheral("DMA_CH", 0x100, group_name="OTHER", registers=[Register("S", 0, size=32)])
+    output = _render(_dma(channel), other)
+    assert "typedef dc_other_t dc_dma_ch_t;" in output
+    assert "} dc_dma_ch_2_t;" in output
+
+
+def test_register_and_cluster_paths_cannot_claim_the_same_macro():
+    p = Peripheral(
+        "P",
+        0,
+        registers=[Register("CH_CTRL", 0, size=32)],
+        clusters=[Cluster("CH", 4, registers=[Register("CTRL", 0, size=32)])],
+    )
+    with pytest.raises(EmitError, match=r"P.CH.CTRL: C macro DC_P_CH_CTRL already names P.CH_CTRL"):
+        _render(p)
+
+
+def test_macro_case_folding_cannot_hide_a_second_peripheral():
+    a = Peripheral("Port", 0, group_name="G", registers=[Register("R", 0, size=32)])
+    b = Peripheral("PORT", 4, group_name="G", registers=[Register("R", 0, size=32)])
+    with pytest.raises(EmitError, match="C macro DC_PORT already names Port"):
+        _render(a, b)
+
+
+def test_register_and_cluster_cannot_be_same_named_struct_members():
+    cluster = Cluster("CFG", 4, registers=[Register("CTRL", 0, size=32)])
+    with pytest.raises(EmitError, match="duplicate C member CFG"):
+        _render(_dma(cluster))
+
+
+def test_generated_padding_cannot_hide_a_declared_member():
+    p = Peripheral("P", 0, registers=[Register("RESERVED0", 4, size=32)])
+    with pytest.raises(EmitError, match="duplicate C member RESERVED0"):
+        _render(p)

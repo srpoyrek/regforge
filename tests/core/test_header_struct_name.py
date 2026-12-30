@@ -232,3 +232,33 @@ def test_group_name_on_derived_differing_from_the_base():
     families = group_families(device)
     assert [f.name for f in families] == ["XGRP"]
     assert [i.name for i in families[0].instances] == ["X0", "X1"]
+
+
+def test_blank_name_neither_blocks_inheritance_nor_splits_a_family():
+    device = _resolved(
+        _p("A0", 0, hsn="Timer"),
+        _p("A1", 0x100, hsn="", derived="A0", regs=()),
+        _p("B0", 0x200, group="B", hsn=""),
+        _p("B1", 0x300, group="B"),
+    )
+    assert device.peripherals[1].header_struct_name == "Timer"
+    assert _names(device) == ["Timer", "B"]
+
+
+def test_own_layout_inherits_affixes_but_keeps_its_own_type_request():
+    base = _p("A0", 0, hsn="Timer")
+    base.prepend_to_name = "T_"
+    device = _resolved(base, _p("A1", 0x100, derived="A0"))
+    assert device.peripherals[1].prepend_to_name == "T_"
+    assert device.peripherals[1].header_struct_name is None
+    families = group_families(device)
+    assert [f.name for f in families] == ["Timer", "A1"]
+    assert all("by type name" in f.note and "headerStructName" in f.note for f in families)
+
+
+def test_a_name_only_split_does_not_create_a_layout_warning():
+    from regforge.check import check_group_divergence
+
+    device = _resolved(_p("T0", 0, "T", "TEE"), _p("T1", 0x100, "T", "OTHER"))
+    assert check_group_divergence(device) == []
+    assert all("by type name" in f.note for f in group_families(device))

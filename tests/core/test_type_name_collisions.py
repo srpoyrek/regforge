@@ -121,9 +121,9 @@ def test_two_aliases_cannot_claim_one_name():
         _p("A0", 0x0, group="FAM1", regs=("R",)),
         _p("SHARED", 0x40, group="FAM1", regs=("R",)),
         _p("B0", 0x100, group="FAM2", regs=("R", "S")),
-        _p("SHARED2", 0x140, group="FAM2", regs=("R", "S")),
+        _p("shared", 0x140, group="FAM2", regs=("R", "S")),
     )
-    _assert_unique(device)
+    assert _assert_unique(device).count("shared") == 1
 
 
 def test_derived_instances_do_not_collide_with_their_base_type():
@@ -163,3 +163,36 @@ def test_ungrouped_peripherals_named_after_another_family():
         _p("SPI", 0x100, regs=("DIFFERENT", "REGS")),
     )
     _assert_unique(device)
+
+
+def test_a_later_member_with_the_group_name_wins_even_in_a_smaller_set():
+    device = _resolved(
+        _p("A0", 0, "CAN"),
+        _p("A1", 4, "CAN"),
+        _p("A2", 8, "CAN"),
+        _p("B", 12, "CAN", regs=("TX",)),
+        _p("can", 16, "CAN", derived="B", regs=()),
+    )
+    families = {f.name: f for f in group_families(device)}
+    assert set(families) == {"CAN", "A0"}
+    assert families["CAN"].type_source.name == "B"
+    assert [p.name for p in families["CAN"].instances] == ["B", "can"]
+
+
+def test_equal_size_without_a_matching_instance_uses_first_declaration():
+    for first, second in [("A", "B"), ("B", "A")]:
+        device = _resolved(_p(first, 0, "G"), _p(second, 4, "G", regs=("TX",)))
+        group, other = group_families(device)
+        assert group.name == "G" and group.type_source.name == first
+        assert other.name == second
+
+
+def test_numeric_fallback_skips_every_reserved_name():
+    device = _resolved(_p("X", 0, "Shared"), _p("Y", 4, "SHARED_2"), _p("shared", 8, "shared"))
+    assert [f.name for f in group_families(device)] == ["Shared", "SHARED_2", "shared_3"]
+    _assert_unique(device)
+
+
+def test_case_only_aliases_within_one_family_do_not_repeat():
+    device = _resolved(_p("Port", 0, "G"), _p("PORT", 4, "G"))
+    assert _assert_unique(device) == ["g", "port"]

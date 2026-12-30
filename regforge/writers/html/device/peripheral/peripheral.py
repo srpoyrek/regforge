@@ -42,14 +42,14 @@ class PeripheralHtml(ElementHtml):
         """The peripheral's section: facts, blocks, interrupts, register table and registers."""
         placed = placed_registers(peripheral)
         arrays = self._arrays.rows(peripheral.clusters)
-        arrays += self._arrays.rows(peripheral.registers, peripheral.name)
+        arrays += self._arrays.rows(peripheral.registers, peripheral.name, facts=facts)
         for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
             prefix = path[len(peripheral.name) + 1 :] + "."
             arrays += self._arrays.rows(cluster.clusters, peripheral.name, prefix)
-            arrays += self._arrays.rows(cluster.registers, peripheral.name, prefix)
+            arrays += self._arrays.rows(cluster.registers, peripheral.name, prefix, facts=facts)
         return self._fill(
             "peripheral.html.j2",
-            anchor=anchor(peripheral.name),
+            anchor=facts.target(peripheral, peripheral.name),
             name=peripheral.name,
             base=hex_(peripheral.base_address, facts.address_digits),
             group=peripheral.group_name,
@@ -69,7 +69,7 @@ class PeripheralHtml(ElementHtml):
         """The peripheral's line in the device's table of contents."""
         return self._fill(
             "peripheral_row.html.j2",
-            anchor=anchor(peripheral.name),
+            anchor=facts.target(peripheral, peripheral.name),
             name=peripheral.name,
             base=hex_(peripheral.base_address, facts.address_digits),
             interrupts=", ".join(i.name for i in peripheral.interrupts),

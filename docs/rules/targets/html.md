@@ -25,6 +25,10 @@ or follow a shared address link to another view of the same word.
 override it for this page. The reference works without JavaScript and stores
 no preferences. Older browsers may show a single continuous page.
 
+Register links use the full path, such as `DMA.CH.CTRL`. If the same path
+appears twice, the CLI reports both offsets. The second link ends in `:2`
+so each entry opens at its own address. See [naming rules](../device/peripheral/naming.md).
+
 ## Read an array
 
 The **Arrays** table lists the template, count, step and members. Look on

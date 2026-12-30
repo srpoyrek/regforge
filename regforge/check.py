@@ -595,6 +595,41 @@ def check_alternate_registers(device: Device) -> list[Finding]:
     return findings
 
 
+def check_names(device: Device) -> list[Finding]:
+    """Report duplicate final names within the device and each peripheral or cluster."""
+    findings: list[Finding] = []
+
+    def check(parent: Device | Peripheral | Cluster, path: str) -> None:
+        seen: dict[str, int] = {}
+        members: list[Peripheral | Register | Cluster]
+        if isinstance(parent, Device):
+            members = list(parent.peripherals)
+        else:
+            members = [*parent.registers, *parent.clusters]
+        for member in members:
+            position = (
+                member.base_address if isinstance(member, Peripheral) else member.address_offset
+            )
+            if member.name in seen:
+                unit = "base addresses" if isinstance(parent, Device) else "offsets"
+                findings.append(
+                    Finding(
+                        Severity.ERROR,
+                        f"{path}.{member.name}: duplicate name at {unit} "
+                        f"{seen[member.name]:#x} and {position:#x}",
+                    )
+                )
+            else:
+                seen[member.name] = position
+
+    check(device, device.name)
+    for peripheral in device.peripherals:
+        check(peripheral, peripheral.name)
+        for path, cluster in walk_clusters(peripheral.clusters, peripheral.name):
+            check(cluster, path)
+    return findings
+
+
 def check_element_rules(device: Device) -> list[Finding]:
     """The rules each element carries itself, collected from :mod:`regforge.resolution`.
 
@@ -622,6 +657,7 @@ ALL_CHECKS = (
     check_derived_interrupts,
     check_group_divergence,
     check_alternate_registers,
+    check_names,
     check_element_rules,
 )
 

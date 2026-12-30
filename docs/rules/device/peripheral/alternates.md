@@ -164,6 +164,7 @@ only if they sit at one offset and have one `dim` shape.
 |---|---|
 | `PWM_TMCR` in group `PWM`, no other register of that name | nothing changes; the group is a label |
 | `DR`, and `DR` in group `Cal`, at one offset | the second is `DR_Cal`, a view of `DR`: one union |
+| A generated `DR_Cal` would reuse a declared name | Keep the declared name. Try `DR_Cal_2`, then `DR_Cal_3`, ignoring case for C macros. |
 | `DR` in group `A` and `DR` in group `B`, no plain `DR` | `DR_A` and `DR_B`; the first is the primary |
 | `CTRL` in group `SPI` at `0x0` and `CTRL` in group `I2C` at `0x10` | `CTRL_SPI` and `CTRL_I2C`; two registers, not views; no finding |
 | the same name at one offset but another `dim` shape | renamed, not linked; no finding |

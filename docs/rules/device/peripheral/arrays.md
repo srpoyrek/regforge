@@ -192,10 +192,10 @@ gives `GPIOA` at `0x50000000`, `GPIOB` at `0x50001000`, `GPIOC` at `0x50002000`.
 
 ## Rule 5: peripheral copies form one family
 
-Copies of `UART%s` take the pattern's stem, `UART`, as their `groupName` when
-the template declares none, so [families.md](families.md) merges them into one
-type with four instances instead of emitting four identical structs. A declared
-`groupName` or `headerStructName` still wins, as in [naming.md](naming.md).
+A template `UART%s` without a group gives its copies the group label `UART`.
+With `dim=2`, `UART0` and `UART1` can share `uart_t`. An explicit `groupName`
+sets the label. The [type name](naming.md#rule-1-type-name-precedence) can
+still come from `headerStructName` or `dimName`.
 
 Interrupts follow the placeholder:
 
@@ -207,11 +207,10 @@ Interrupts follow the placeholder:
 
 ## Rule 6: `dimName` names the type, `dimArrayIndex` names the indices
 
-`dimName` is a name for the type the copies share. It ranks below
-`headerStructName` and above `groupName` in [naming.md](naming.md), for a
-peripheral template and for a cluster, whether the cluster is copies (`CH%s`)
-or kept as an array (`CH[%s]`). On a register or field it names nothing, since
-neither has a type of its own.
+`dimName` supplies a type name when `headerStructName` is absent. For a
+peripheral it takes precedence over the group label. For a cluster it
+applies to both `CH%s` and `CH[%s]`. Registers and fields have no separate
+struct type. See [naming examples](naming.md).
 
 `dimIndex` supplies text for a copy's **name**.
 `dimArrayIndex` gives a symbolic name to an **index**. In DemoMCU, the

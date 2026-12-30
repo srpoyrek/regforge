@@ -14,7 +14,7 @@ from regforge.writers.html.device.license_notice import LicenseHtml
 from regforge.writers.html.device.peripheral.array_group import ArrayGroupHtml
 from regforge.writers.html.device.peripheral.peripheral import PeripheralHtml
 from regforge.writers.html.device.provenance import ProvenanceHtml
-from regforge.writers.html.wording import anchor, hex_
+from regforge.writers.html.wording import hex_
 
 
 class DeviceHtml(ElementHtml):
@@ -52,10 +52,14 @@ class DeviceHtml(ElementHtml):
             cpu=self._cpu.render(device.cpu) if device.cpu is not None else Markup(""),
             license=self._license.render(device.license_text),
             index=[
-                (anchor(p.name), p.name, hex_(p.base_address, device_facts.address_digits))
+                (
+                    device_facts.target(p, p.name),
+                    p.name,
+                    hex_(p.base_address, device_facts.address_digits),
+                )
                 for p in device.peripherals
             ],
-            arrays=self._arrays.rows(device.peripherals),
+            arrays=self._arrays.rows(device.peripherals, facts=device_facts),
             rows=[self._peripheral.row(p, device_facts) for p in device.peripherals],
             sections=[self._peripheral.render(p, device_facts) for p in device.peripherals],
             provenance=self._provenance.render(provenance),

@@ -25,6 +25,7 @@ class PlacedRegister:
     offset: int
     note: str | None
     alternates: tuple[str, ...] = ()
+    alternate_views: tuple[Register, ...] = ()
 
 
 def placed_registers(peripheral: Peripheral) -> list[PlacedRegister]:
@@ -41,13 +42,14 @@ def placed_registers(peripheral: Peripheral) -> list[PlacedRegister]:
     ) -> None:
         for alternate_set in sets:
             for register in alternate_set.views:
-                others = tuple(n for n in alternate_set.names if n != register.name)
+                others = tuple(r for r in alternate_set.views if r is not register)
                 placed.append(
                     PlacedRegister(
                         register,
                         prefix + register.name,
                         base + register.address_offset,
                         note,
+                        tuple(r.name for r in others),
                         others,
                     )
                 )

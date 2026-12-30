@@ -425,7 +425,7 @@ def resolve_derived(device: Device) -> list[str]:
             peripheral.address_blocks = [copy.deepcopy(block) for block in base.address_blocks]
         # headerStructName is inherited too: it names the shared type, and nRF
         # relies on this -- only SPIM0 carries it, SPIM1/SPIM2 derive from it.
-        if peripheral.header_struct_name is None:
+        if not peripheral.header_struct_name:
             peripheral.header_struct_name = base.header_struct_name
         # So are the peripheral-level defaults, where the derived one is silent:
         # this pass runs before defaults resolution, and the copied registers
@@ -792,6 +792,7 @@ def _name_groups(sets: list[AlternateSet]) -> dict[int, Register]:
     for register in registers:
         by_name.setdefault(register.name, []).append(register)
     implied: dict[int, Register] = {}
+    taken = {name.upper() for name in by_name}
     for sharing in by_name.values():
         grouped = [register for register in sharing if register.alternate_group]
         if len(sharing) < 2 or not grouped:
@@ -799,7 +800,14 @@ def _name_groups(sets: list[AlternateSet]) -> dict[int, Register]:
         plain = [register for register in sharing if not register.alternate_group]
         primary = plain[0] if plain else grouped[0]
         for register in grouped:
-            register.name = f"{register.name}_{register.alternate_group}"
+            stem = f"{register.name}_{register.alternate_group}"
+            candidate = stem
+            suffix = 2
+            while candidate.upper() in taken:
+                candidate = f"{stem}_{suffix}"
+                suffix += 1
+            taken.add(candidate.upper())
+            register.name = candidate
         for register in grouped:
             if (
                 register is not primary

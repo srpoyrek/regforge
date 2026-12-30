@@ -178,3 +178,18 @@ def test_a_register_derived_from_a_grouped_one_finds_it_by_the_name_it_was_decla
     assert derived.size == 32
     assert resolve_alternates(device) == []
     assert _names(device) == ["TIMER1LOAD", "TIMER2LOAD"]
+
+
+def test_generated_view_names_respect_all_declared_names_before_affixing():
+    from regforge.resolve import apply_name_affixes
+
+    device = _device(
+        Register("DR", 0),
+        Register("DR", 0, alternate_group="Cal"),
+        Register("DR_Cal", 4),
+        Register("DR_CAL_2", 8),
+    )
+    device.peripherals[0].prepend_to_name = "P_"
+    assert not resolve_alternates(device)
+    apply_name_affixes(device)
+    assert _sets(device) == [("P_DR", "P_DR_Cal_3"), ("P_DR_Cal",), ("P_DR_CAL_2",)]

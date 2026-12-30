@@ -1,7 +1,6 @@
 # C
 
-How the decisions in the rule pages are spelled as C. A second target would
-replace this page and reuse the rules unchanged.
+How the decisions in the rule pages are spelled as C. See the [HTML target](html.md) for browser output.
 
 Code: `regforge/writers/c.py`, `regforge/writers/templates/c/`.
 
@@ -42,13 +41,21 @@ typedef enum { ... } dc_irqn_e;
 
 ## Instance names
 
-A peripheral produces three things, all upper-case with the same prefix:
+Regforge keeps the device prefix as written on instance macros. It uppercases
+the peripheral and register names and joins path components with underscores.
+For `UART0.DR` with prefix `DC_`, the header provides these macros.
 
 ```c
 #define DC_UART0_BASE (0x40004000UL)
 #define DC_UART0 ((dc_uart_t *)(uintptr_t)DC_UART0_BASE)
 #define DC_UART0_DR (DC_UART0->DR)
 ```
+
+Each C struct needs distinct member names, including generated padding
+such as `RESERVED0`. A duplicate stops generation with CLI exit 4.
+If two instance, base address or register accessor macros would share a
+name, generation stops with CLI exit 4. For example, both `P.CH.CTRL` and
+`P.CH_CTRL` would claim `P_CH_CTRL`. See [duplicate register names](../device/peripheral/naming.md#duplicate-register-names).
 
 ### Why the instance is a macro and not a variable
 
@@ -85,7 +92,9 @@ Both are judged smaller than fixed bytes in every debug build.
 
 ## Aliases
 
-A peripheral that shares a type gets a second name for it:
+An instance can have its own alias even if it is the only one using the type.
+For example, `UART0` can use `typedef uart_t uart0_t;`. Two timers sharing
+a type get these aliases.
 
 ```c
 typedef dc_tim_t dc_tim2_t;
@@ -382,9 +391,10 @@ typedef struct {
 } dc_dma_t;
 ```
 
-The type is named `<prefix><family>_<cluster>_t`, the cluster's
-`headerStructName` replacing its name when given, and a nested cluster appends
-its own name (`dc_dma_ch_sub_t`); see [naming.md](../device/peripheral/naming.md). An array
+The type is named `<prefix><family>_<cluster>_t`. For the cluster part use
+`headerStructName`, then `dimName`, then the template stem or cluster name.
+Nested types use the parent's chosen name, as in `dc_dma_ch_sub_t`.
+See [naming.md](../device/peripheral/naming.md). An array
 cluster's element is padded to the stride and the type's size asserted against
 that stride, so the array tiles the vendor's spacing exactly. A single
 cluster's type is asserted against its
