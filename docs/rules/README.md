@@ -1,27 +1,18 @@
 # regforge rules
 
-regforge reads a register description in one format and writes source code in
-another. The rules that decide *what* the output must contain are the same
-whatever the pair is; only the reading and the spelling change.
-
-So each rule has its own page, and every rule page links to the format it is
-read from and the target it is emitted as.
+regforge reads [CMSIS-SVD](formats/svd.md) into a shared device model. The
+[HTML register reference](targets/html.md) and the [C header](targets/c.md)
+share the same resolved names, addresses and fields. Validation runs before
+either writer produces output.
 
 ```
     input format          rules            output target
   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
-  │ formats/svd  │──►│  naming      │──►│  targets/c   │
-  │ (others)     │   │  families    │   │  (others)    │
+  │ formats/svd  │──►│  naming      │──►│ targets/html │
+  │              │   │  families    │   │ targets/c    │
   └──────────────┘   │  ...         │   └──────────────┘
                      └──────────────┘
 ```
-
-Today there is one input format, CMSIS-SVD, and two output targets: C, which has a
-page of its own, and an HTML register reference that presents the same model for
-people to read. Adding a target means writing
-`targets/<language>.md` and updating one link per rule. Adding an input format
-means writing `formats/<format>.md` and doing the same. No rule page is
-rewritten.
 
 ## Rules
 
@@ -34,20 +25,20 @@ their tests, are laid out in the same folders.
 | Element | Rule | Decides |
 |---|---|---|
 | Device | [structure.md](device/structure.md) | The order of blocks in a generated file |
-| | [defaults.md](device/defaults.md) | Inherited `size` / `access` / `reset*` |
+| | [defaults.md](device/defaults.md) | Inherited size, access, reset settings and field write constraints |
 | | [address-math.md](device/address-math.md) | Address units, bus width, member offsets |
 | | [access.md](device/access.md) | A field's access beyond its register's, a set beside an access that forbids it, how a misspelt value is read |
-| Peripheral | [naming.md](device/peripheral/naming.md) | What a type is called |
+| Peripheral | [naming.md](device/peripheral/naming.md) | Register prefixes and suffixes, type names |
 | | [families.md](device/peripheral/families.md) | Which peripherals share one type |
 | | [address-blocks.md](device/peripheral/address-blocks.md) | Declared footprint, size contract, padding |
 | | [interrupts.md](device/peripheral/interrupts.md) | Vectors, and what `derivedFrom` does not carry |
-| | [arrays.md](device/peripheral/arrays.md) | `dim`: copies, arrays, strides |
+| | [arrays.md](device/peripheral/arrays.md) | Repetition with `Dim`, the origin of each copy and how to group copies |
 | | [derived.md](device/peripheral/derived.md) | A register or an enumerated set that is another one: what `derivedFrom` copies |
-| | [alternates.md](device/peripheral/alternates.md) | Two layouts of one word: `alternateRegister` as a union |
-| Cluster | [clusters.md](device/peripheral/cluster/clusters.md) | Register groups as nested types |
+| | [alternates.md](device/peripheral/alternates.md) | How `alternateRegister` and `alternateGroup` determine the views in an `AlternateSet` |
+| Cluster | [clusters.md](device/peripheral/cluster/clusters.md) | Register blocks, nesting and repeated channels |
 | Register | [bits.md](device/peripheral/register/bits.md) | Which field owns a bit, and two claimants on one bit |
 | | [data-types.md](device/peripheral/register/data-types.md) | A data type of another width than its register |
-| | [side-effects.md](device/peripheral/register/side-effects.md) | A write behaviour beside an access that cannot write, a read action beside one that cannot read; why protection has no rule |
+| | [side-effects.md](device/peripheral/register/side-effects.md) | Write constraints, access checks on read and write actions, and protection |
 | Field | [fields.md](device/peripheral/register/field/fields.md) | A field past the register's width, two fields on one bit, two fields with one name |
 | Enumerated set | [enums.md](device/peripheral/register/field/enum_set/enums.md) | An entry the field cannot hold, two entries on one number, a repeated name, two sets of one direction |
 
@@ -61,6 +52,7 @@ their tests, are laid out in the same folders.
 
 | Target | Page |
 |---|---|
+| HTML | [Browse the DemoMCU register reference](targets/html.md) |
 | C | [targets/c.md](targets/c.md) |
 
 ## Findings

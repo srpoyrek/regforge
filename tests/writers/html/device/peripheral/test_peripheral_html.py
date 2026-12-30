@@ -56,7 +56,8 @@ def test_the_affix_note_is_none_without_an_affix():
 
 
 def test_it_links_to_the_peripheral_it_is_derived_from():
-    assert 'href="#UART0"' in _renderer().render(_uart(), FACTS)
+    html = _renderer().render(_uart(), FACTS)
+    assert 'Derived from <a href="#UART0">UART0</a>' in html
 
 
 def test_it_lists_address_blocks_and_interrupts():

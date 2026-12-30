@@ -1,30 +1,37 @@
 # Alternate register rules
 
-**Read from:** [`alternateRegister`, `alternateGroup`](../../formats/svd.md#alternate-registers) &nbsp;·&nbsp; **Emitted as:** [union members](../../targets/c.md#union-members)
-
-Add an input format or an output target and only those two links change;
-the rule below is unchanged.
-
+**Read from:** [`alternateRegister`, `alternateGroup`](../../formats/svd.md#alternate-registers) &nbsp;·&nbsp; **Emitted as:** [HTML register entries](../../targets/html.md) and [C union members](../../targets/c.md#union-members)
 
 One word, two layouts. A timer's capture/compare mode register means one
 thing in output-compare mode and another in input-capture mode, so the file
 describes the same offset twice, the second register naming the first as its
-`alternateRegister`. STM32 timers do this on every `TIM`. The two are one
-register: regforge keeps both descriptions and emits one union for the word.
+`alternateRegister`. STM32 timers do this on every `TIM`. regforge keeps both
+descriptions. The HTML reference names the other view at the shared address,
+and the C header uses one union for the word.
+
+| Term | Role | Example from [DemoMCU](../../targets/html.md#registers-to-explore) |
+|---|---|---|
+| `alternateRegister` | An SVD reference to another register | `DTR%s` names `DT%s`, pairing `DTR0` with `DT0` after expansion. |
+| `alternateGroup` | An SVD label that distinguishes registers with the same name | A second `DR` in group `Cal` becomes `DR_Cal`. A shared label alone never links two names. |
+| `AlternateSet` | The model's collection of views of one word | `DR` and `DR_Cal` form one set in `ADC0`. A register with no alternate has a set of its own. |
+
+See [copies and views](arrays.md#copies-and-views) for a table that shows both relationships.
 
 Code: `regforge/ir/device/peripheral/alternate_set.py` (`AlternateSet`), `regforge/ir/device/peripheral/registers_of.py`,
 `regforge/resolve.py` (`resolve_alternates`), `regforge/layout.py` (`union_naming`,
 the union slot), `regforge/check.py` (`check_alternate_registers`),
 `regforge/writers/c.py`.
 Tests: `tests/ir/device/peripheral/test_alternate_set.py`, `tests/ir/device/peripheral/test_registers_of.py`,
-`tests/resolve/test_alternates.py`, `tests/core/test_alternates_layout.py`,
+`tests/resolve/test_alternates.py`, `tests/resolve/test_alternate_groups.py`,
+`tests/core/test_alternates_layout.py`,
 `tests/check/test_alternates.py`, `tests/writers/c/test_alternates.py`.
 
-## Rule 1: views are linked by final name, within their own block
+## Rule 1: views are linked within their own block
 
-`resolve_alternates` runs after `expand_dim` and `resolve_derived`, so the
-name an `alternateRegister` carries is matched against registers as they
-finally exist, in the same peripheral or the same cluster:
+`resolve_alternates` runs after `expand_dim` and `resolve_derived`, so a view can
+refer to a copy or an inherited register in the same peripheral or cluster.
+[Register prefixes and suffixes](naming.md#register-prefixes-and-suffixes) are
+applied after the views have been linked.
 
 | Declared | Pairs with |
 |---|---|
@@ -55,7 +62,7 @@ The primary is the view nothing points away from; a cycle (`A` alternate `B`,
 
 ## Rule 2: one set is one union, as wide as its widest view
 
-The layout gives the set one slot at the shared offset, sized to the widest
+The C layout gives the set one slot at the shared offset, sized to the widest
 view, so a byte view and a half-word view of a word cost nothing extra and the
 padding after the union is computed from the word. Two registers at one
 offset that are *not* declared alternates are still refused (`LayoutError`,

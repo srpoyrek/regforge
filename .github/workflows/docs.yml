@@ -12,12 +12,18 @@ on:
     branches: [main]
     paths:
       - docs/**
+      - tools/docs_preview.py
+      - tests/fixtures/svd/minimal.svd
+      - tests/golden/html/minimal.html
       - mkdocs.yml
       - .github/workflows/docs.yml
   pull_request:
     branches: [main]
     paths:
       - docs/**
+      - tools/docs_preview.py
+      - tests/fixtures/svd/minimal.svd
+      - tests/golden/html/minimal.html
       - mkdocs.yml
       - .github/workflows/docs.yml
 

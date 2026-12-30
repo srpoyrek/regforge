@@ -1,5 +1,6 @@
 """HtmlWriter: the target that turns a device into an HTML register reference."""
 
+import re
 import subprocess
 import sys
 from html.parser import HTMLParser
@@ -48,6 +49,26 @@ def test_the_lint_fixture_page_is_well_formed_too(lint_demo_device):
     parser = _Balance()
     parser.feed(HtmlWriter().render(lint_demo_device))
     assert parser.errors == [] and parser.stack == []
+
+
+def test_the_reference_is_offline_and_defaults_to_the_system_theme(demo_device):
+    html = str(HtmlWriter().render(demo_device))
+    assert not re.search(r"<(?:script|link|iframe)\b|@import|url\(", html, re.I)
+    assert 'value="system" checked' in html
+    assert re.findall(r'name="theme" value="([^"]+)"', html) == ["system", "light", "dark"]
+    assert "color-scheme: light dark" in html
+    assert "@media print" in html
+
+
+def test_the_demo_navigation_and_alternate_views_have_real_destinations(demo_device):
+    html = str(HtmlWriter().render(demo_device))
+    targets = re.findall(r' id="([^"]+)"', html)
+    links = set(re.findall(r'href="#([^"]+)"', html))
+    assert len(targets) == len(set(targets))
+    assert {"rf:overview", "rf:all", "rf:peripherals", "DMA.CH.XFER_Periph"} <= links
+    assert links <= set(targets)
+    assert 'href="#DMA.CH.XFER_Periph">XFER_Periph</a>' in html
+    assert 'href="#DMA.CH.XFER_Mem">XFER_Mem</a>' in html
 
 
 def test_the_page_ends_with_a_newline(demo_device):

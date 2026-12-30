@@ -114,7 +114,7 @@ REGFORGE_STATIC_ASSERT(offsetof(dc_gpioa_t, IDR) == DC_GPIOA_IDR_OFFSET, DC_GPIO
 
 | Case | Result |
 |---|---|
-| Two registers overlap | `LayoutError` naming the register. Union and `alternateRegister` layouts are not implemented. |
+| Two registers overlap | Declared [alternate views](peripheral/alternates.md) share one word. The C writer emits a union and refuses undeclared overlaps with `LayoutError`. The [HTML reference](../targets/html.md) lists each view separately. |
 | Register array (`NAME[%s]`) | One member spanning every element when the stride equals the element size. A larger stride leaves holes no C array can hold, so each element becomes a member of its own with the holes as padding (`WARNING`); the indexed macro still steps by the stride. A smaller stride means the elements overlap: an `ERROR` finding and a `LayoutError` (exit 4). |
 | Addresses past `0xFFFFFFFF` | regforge assumes 32-bit addresses today. A peripheral reaching beyond is an `ERROR` finding, and the C writer refuses the device rather than wrap a literal. |
 | Cluster | One member of its own struct type, laid out inside the same way. An array cluster's element is padded to the stride, so the array tiles exactly; a stride smaller than the contents is a `LayoutError` and an `ERROR` finding. |

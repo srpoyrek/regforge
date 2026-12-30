@@ -23,14 +23,11 @@ repos:
 
   - repo: local
     hooks:
-      # Isolated env rather than `language: system`: pre-commit does not activate
-      # the project venv, so a PATH lookup misses pyright entirely. jinja2 is
-      # here so pyright resolves regforge's one runtime import; the pin keeps
-      # local commits and CI (`nox -s types`) on the same pyright.
+      # The isolated hook needs Jinja2 for regforge and MkDocs for tools/docs_preview.py.
       - id: pyright
         name: pyright (type check)
         entry: pyright
         language: python
-        additional_dependencies: ["pyright==1.1.411", "jinja2>=3.0"]
+        additional_dependencies: ["pyright==1.1.411", "jinja2>=3.0", "mkdocs>=1.6,<2"]
         types: [python]
         pass_filenames: false

@@ -5,54 +5,320 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DemoMCU register reference</title>
 <style>
-:root { --ink: #1c2530; --muted: #5d6b7a; --line: #d5dce4; --accent: #1f5fa8; --soft: #f3f6fa; --warn: #8a4b00; }
+:root {
+  --paper: #fff;
+  --ink: #20252e;
+  --muted: #5d6573;
+  --rule: #e3e6ea;
+  --soft: #f5f6f8;
+  --accent: #295dbc;
+  --tint: #e7effe;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --rail: 244px;
+}
+.theme { display: none; }
+@supports (color: light-dark(white, black)) and selector(:has(*)) {
+  @media screen {
+    :root {
+      color-scheme: light dark;
+      --paper: light-dark(#fff, #22252b);
+      --ink: light-dark(#20252e, #ebedf2);
+      --muted: light-dark(#5d6573, #abb3c1);
+      --rule: light-dark(#e3e6ea, #373b43);
+      --soft: light-dark(#f5f6f8, #191b20);
+      --accent: light-dark(#295dbc, #a3c4ff);
+      --tint: light-dark(#e7effe, #293d5b);
+    }
+    :root:has(input[value="light"]:checked) { color-scheme: light; }
+    :root:has(input[value="dark"]:checked) { color-scheme: dark; }
+    .theme { display: flex; }
+  }
+}
 * { box-sizing: border-box; }
-body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); margin: 0 auto; max-width: 1100px; padding: 24px; }
-h1 { font-size: 2rem; margin: 0 0 4px; }
-h2 { font-size: 1.5rem; margin: 40px 0 6px; border-bottom: 2px solid var(--accent); padding-bottom: 4px; }
-h3 { font-size: 1.15rem; margin: 28px 0 4px; }
-h3 small { font-weight: 400; color: var(--muted); font-size: .85em; margin-left: 8px; }
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-p, .desc { margin: 6px 0; white-space: pre-line; }
-code, .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: .92em; }
-table { border-collapse: collapse; width: 100%; margin: 10px 0; }
-th, td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
-th { background: var(--soft); font-weight: 600; }
-table.facts { width: auto; }
-table.facts th { width: 11em; }
-table.facts caption { text-align: left; font-weight: 600; margin-bottom: 2px; }
-.meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0; color: var(--muted); }
+body {
+  margin: 0;
+  padding-left: var(--rail);
+  background: var(--soft);
+  color: var(--ink);
+  font: 15px/1.52 system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+}
+main { max-width: 1190px; margin: auto; padding: clamp(22px, 3.6vw, 52px); }
+[id] { scroll-margin-top: 24px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.28; letter-spacing: -.025em; font-weight: 650; }
+h1, .peripheral h2 { font-size: 1.9rem; margin: 0 0 6px; }
+h1 span { display: none; }
+h2 { font-size: 1.25rem; margin-bottom: 14px; }
+h3 { font-size: 1rem; margin: 22px 0 10px; letter-spacing: -.01em; }
+h3 small { font-weight: 400; color: var(--muted); font-size: .8em; margin-left: 10px; }
+a { color: var(--accent); text-decoration: none; font-weight: 550; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible, .theme input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.desc, pre { white-space: pre-wrap; }
+.mono, pre { font: .95em/1.5 var(--mono); }
+
+/* Device navigation */
+.rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 14px;
+  background: var(--paper);
+  border-right: 1px solid var(--rule);
+}
+.rail a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.rail a:hover { background: var(--soft); text-decoration: none; }
+.rail svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; flex: none; }
+.rail .brand { font-size: 17px; font-weight: 650; margin-bottom: 20px; line-height: 1.35; }
+.brand small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.brand svg { width: 36px; height: 36px; padding: 6px; background: var(--tint); color: var(--accent); border-radius: 10px; }
+.rail .index-link { color: var(--muted); font-size: 13px; margin-top: 18px; justify-content: space-between; }
+.jump-list { overflow-y: auto; scrollbar-width: thin; margin-bottom: 16px; }
+.jump-list a { font-weight: 500; padding-block: 7px; justify-content: space-between; }
+.jump-list span { font: 12px var(--mono); color: var(--muted); }
+.theme { margin: auto 2px 0; padding: 3px; background: var(--soft); border-radius: 9px; border: 1px solid var(--rule); }
+.theme legend, .theme input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.theme label { flex: 1; cursor: pointer; }
+.theme span { white-space: nowrap; display: block; text-align: center; padding: 5px 7px; font-size: 13px; color: var(--muted); border-radius: 6px; }
+.theme input:checked + span { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px #0002; }
+@media screen {
+  @supports selector(:has(*)) {
+    .catalog:not(:target) > .peripheral:not(:target):not(:has(:target)),
+    main:has(.catalog:target, .catalog :target) > :is(header, nav) { display: none; }
+  }
+}
+
+/* Device overview */
+.count { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+.specs, .resources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 18px; }
+.specs { margin: 24px 0 32px; align-items: start; }
+.specs > div, .resources > div { min-width: 0; }
+.specs > div, .register, .scroll {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 13px;
+}
+.specs > div { padding: 18px 22px 10px; }
+.facts caption { text-align: left; font-size: 16px; font-weight: 650; padding-bottom: 10px; }
+.facts th, .facts td { border-top: 1px solid var(--rule); padding: 8px 0; }
+.facts th { font-weight: 400; color: var(--muted); padding-right: 14px; }
+.facts td { text-align: right; font-weight: 550; }
+details { border-top: 1px solid var(--rule); padding: 9px 0; font-size: 14px; }
+summary { cursor: pointer; color: var(--accent); }
+
+/* Tables */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+th, td { padding: 11px 16px; vertical-align: top; }
+.scroll th { font-weight: 550; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.scroll tr + tr { border-top: 1px solid var(--rule); }
+.scroll td { overflow-wrap: normal; }
+.scroll td:last-child { overflow-wrap: break-word; min-width: 9em; }
+.scroll table:not(.bitmap) tr:hover { background: var(--soft); }
+:is(.peripheral-list, .register-list) tr { position: relative; }
+:is(.peripheral-list, .register-list) a::after { position: absolute; content: ""; inset: 0; }
+:is(.peripheral-list, .register-list) td:last-child { padding-right: 35px; }
+:is(.peripheral-list, .register-list) td:last-child::after {
+  content: "›";
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-55%);
+  color: var(--muted);
+  font-size: 18px;
+  pointer-events: none;
+}
+.field-list td:nth-child(2) { font: 600 1em/1.5 var(--mono); }
+.enums, .notes { font-size: 13px; list-style: none; margin: 8px 0 0; padding: 0; }
+.enums li { margin-top: 4px; }
+.enums .group, .notes { color: var(--muted); }
+.enums .mono { color: var(--accent); }
+.enums b { margin-left: 6px; font: 600 1em var(--mono); }
+.notes { border-left: 2px solid var(--rule); padding-left: 10px; }
+
+/* Peripherals and registers */
+.peripheral + .peripheral { margin-top: 48px; }
+.back { display: inline-block; margin-bottom: 10px; font-size: 14px; }
+header > .desc, .peripheral > .desc, .register > .desc, .alt { color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 30px; margin-top: 10px; color: var(--muted); font-size: 13px; }
 .meta b { color: var(--ink); font-weight: 600; }
-ul.notes { margin: 6px 0 6px 18px; padding: 0; color: var(--warn); }
-ul.enums { margin: 6px 0 2px 18px; padding: 0; list-style: none; }
-ul.enums li { margin: 1px 0; }
-ul.enums li.group { color: var(--muted); font-style: italic; }
-ul.enums b { color: var(--ink); font-weight: 600; }
-.alt { color: var(--muted); }
-article.register { margin-bottom: 20px; }
-table.bitmap { width: auto; table-layout: fixed; margin: 8px 0 12px; }
-table.bitmap td { text-align: center; min-width: 2.2em; padding: 3px 4px; font-size: .85em; }
-table.bitmap tr.numbers td { background: var(--soft); color: var(--muted); }
-table.bitmap td.field { background: #e4eefb; font-weight: 600; }
-table.bitmap td.reserved { background: #fafafa; color: var(--muted); }
-table.bitmap tr.resets td { color: var(--muted); }
-footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85em; }
-details { margin: 8px 0; color: var(--muted); }
-details pre { white-space: pre-wrap; }
+.register { margin-top: 22px; padding: 22px; }
+.register:target { border-color: var(--accent); }
+.register h3 { margin: 0; font-size: 1.25rem; }
+.register h3 span, .parent { font-size: .83em; font-weight: 500; }
+.register h3 span { color: var(--muted); margin: 0 4px; }
+.register .meta { background: var(--soft); padding: 12px 15px; border-radius: 8px; margin: 14px 0; }
+.register .meta b { display: block; font-size: 14px; }
+.alt { font-size: 13px; margin-top: 6px; }
+.register .scroll { margin-top: 16px; border-radius: 8px; }
+footer { color: var(--muted); margin-top: 44px; font-size: 13px; }
+
+/* Bit maps */
+.bitmap caption { text-align: left; font-weight: 600; padding: 7px 12px; border-bottom: 1px solid var(--rule); }
+.bitmap th { width: 60px; font-size: 12px; padding: 6px 10px; }
+.bitmap td, .bitmap td:last-child {
+  min-width: 22px;
+  padding: 5px 2px;
+  text-align: center;
+  vertical-align: middle;
+  border-left: 1px solid var(--rule);
+  font: 12px/1.4 var(--mono);
+  color: var(--muted);
+}
+.bitmap td.field { background: var(--tint); color: var(--accent); font-weight: 600; padding: 6px 4px; }
+.bitmap .reserved { background: repeating-linear-gradient(-45deg, transparent 0 5px, var(--rule) 5px 6px); }
+
+@media screen and (max-width: 1070px) {
+  body { padding-left: 0; }
+  .rail {
+    z-index: 1;
+    position: sticky;
+    width: 100%;
+    flex-flow: row wrap;
+    align-items: center;
+    padding: 6px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .rail .brand, .rail .index-link { margin: 0; font-size: 14px; }
+  .rail .brand small, .jump-list { display: none; }
+  .brand svg { width: 24px; height: 24px; padding: 3px; border-radius: 6px; }
+  .rail .home { display: none; }
+  .theme { margin: 0 0 0 auto; }
+  [id] { scroll-margin-top: 74px; }
+}
+@media screen and (max-width: 720px) {
+  .rail a { padding: 5px 6px; }
+  .rail .brand { width: 100%; }
+  .theme label { flex: auto; }
+  .rail .index-link, .rail .all { white-space: nowrap; }
+  .rail .all svg, .index-link span { display: none; }
+  .rail .index-link, .rail .all { font-size: 12px; padding: 5px; }
+  .theme span { padding: 4px 5px; font-size: 12px; }
+  [id] { scroll-margin-top: 98px; }
+  .register { padding: 14px; }
+
+  main { padding: 14px; }
+  .register h3 { font-size: 18px; }
+  .meta { gap: 8px 18px; }
+  .specs, .resources { gap: 12px; }
+  .scroll th, .scroll td { padding: 8px 10px; }
+  .bitmap td { padding: 4px; }
+  :is(.peripheral-list, .register-list, .field-list) tr { display: flex; flex-wrap: wrap; padding: 10px; gap: 4px 16px; }
+  :is(.peripheral-list, .register-list, .field-list) tr:first-child { position: absolute; clip-path: inset(50%); padding: 0; width: 1px; height: 1px; overflow: hidden; }
+  :is(.peripheral-list, .register-list, .field-list) td { padding: 0; overflow-wrap: anywhere; }
+  :is(.peripheral-list, .register-list, .field-list) td:last-child { width: 100%; color: var(--muted); }
+  .peripheral-list td:nth-child(3):not(:empty)::before { content: "IRQ "; }
+  .register-list td:nth-child(5)::before, .field-list td:nth-child(4)::before { content: "Reset "; }
+}
 @media print {
-  body { max-width: none; padding: 0; font-size: 11px; }
-  section.peripheral { break-before: page; }
-  article.register { break-inside: avoid; }
-  a { color: inherit; }
+  :root { color-scheme: light; --muted: #333; --rule: #bbb; --accent: black; }
+  body, main { padding: 0; max-width: none; font-size: 10pt; background: white; line-height: 1.35; }
+  .rail, .back, :is(.peripheral-list, .register-list) :is(a, td):last-child::after { display: none; }
+  .register .meta { padding: 0; margin: 6px 0; background: white; }
+  .register .meta b { display: inline; font-size: 9pt; }
+  .meta { gap: 4px 14px; font-size: 9pt; }
+  .register .scroll { margin-top: 8px; }
+  .register h3 { font-size: 13pt; }
+  .register h3, .peripheral h2 { margin-bottom: 4px; }
+  .notes, .enums, .alt, .scroll th { font-size: 9pt; }
+  .enums li { margin: 0; }
+  .specs { margin: 12px 0; }
+  .specs > div { padding: 0; }
+  h1 span { display: inline; }
+  .register, .specs > div { border: 0; }
+  .scroll { overflow: visible; }
+  table { font-size: 9pt; }
+  th, td { padding: 4px; }
+  .scroll td, .scroll td:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .scroll th { white-space: normal; }
+  .bitmap { table-layout: fixed; }
+  .bitmap th, .bitmap caption { padding: 3px 5px; }
+  .bitmap td, .bitmap td:last-child { padding: 2px 0; font-size: 7pt; }
+  .peripheral, .peripheral + .peripheral { break-before: page; margin: 0; }
+  .register { break-inside: avoid; padding: 6px 0; margin-top: 12px; }
+  h2, h3 { break-after: avoid; }
+  tr { break-inside: avoid; }
+}
+@media screen {
+body:has(.peripheral:nth-of-type(1):target, .peripheral:nth-of-type(1) :target) .jump-list a:nth-child(1),
+body:has(.peripheral:nth-of-type(2):target, .peripheral:nth-of-type(2) :target) .jump-list a:nth-child(2),
+body:has(.peripheral:nth-of-type(3):target, .peripheral:nth-of-type(3) :target) .jump-list a:nth-child(3),
+body:has(.peripheral:nth-of-type(4):target, .peripheral:nth-of-type(4) :target) .jump-list a:nth-child(4),
+body:has(.peripheral:nth-of-type(5):target, .peripheral:nth-of-type(5) :target) .jump-list a:nth-child(5),
+body:has(.peripheral:nth-of-type(6):target, .peripheral:nth-of-type(6) :target) .jump-list a:nth-child(6),
+body:has(.peripheral:nth-of-type(7):target, .peripheral:nth-of-type(7) :target) .jump-list a:nth-child(7),
+body:has(.peripheral:nth-of-type(8):target, .peripheral:nth-of-type(8) :target) .jump-list a:nth-child(8),
+body:has(.peripheral:nth-of-type(9):target, .peripheral:nth-of-type(9) :target) .jump-list a:nth-child(9),
+body:has(.peripheral:nth-of-type(10):target, .peripheral:nth-of-type(10) :target) .jump-list a:nth-child(10),
+body:has(.peripheral:nth-of-type(11):target, .peripheral:nth-of-type(11) :target) .jump-list a:nth-child(11),
+body:has(.peripheral:nth-of-type(12):target, .peripheral:nth-of-type(12) :target) .jump-list a:nth-child(12),
+body:has(.peripheral:nth-of-type(13):target, .peripheral:nth-of-type(13) :target) .jump-list a:nth-child(13),
+body:has(.peripheral:nth-of-type(14):target, .peripheral:nth-of-type(14) :target) .jump-list a:nth-child(14),
+body:has(.peripheral:nth-of-type(15):target, .peripheral:nth-of-type(15) :target) .jump-list a:nth-child(15),
+body:has(.peripheral:nth-of-type(16):target, .peripheral:nth-of-type(16) :target) .jump-list a:nth-child(16),
+body:has(.catalog:target) .all,
+body:not(:has(.catalog:target, .catalog :target)) .home { color: var(--accent); background: var(--tint); }
 }
 </style>
 </head>
 <body>
+<nav class="rail" aria-label="Device navigation">
+<a class="brand" href="#rf:overview">
+<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>
+<span>DemoMCU<small>Register reference</small></span>
+</a>
+<a class="home" href="#rf:overview">
+<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+Overview
+</a>
+<a class="all" href="#rf:all">
+<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M6 7h2m-2 10h2"/></svg>
+All registers
+</a>
+<a class="index-link" href="#rf:peripherals">Peripherals <span>16</span></a>
+<div class="jump-list">
+<a href="#GPIOA">GPIOA<span>0x40020000</span></a>
+<a href="#UART0">UART0<span>0x40004000</span></a>
+<a href="#UART1">UART1<span>0x40004400</span></a>
+<a href="#SPI0">SPI0<span>0x40008000</span></a>
+<a href="#SPI1">SPI1<span>0x40008400</span></a>
+<a href="#TIM1">TIM1<span>0x40010000</span></a>
+<a href="#TIM2">TIM2<span>0x40000000</span></a>
+<a href="#TIM3">TIM3<span>0x40000400</span></a>
+<a href="#ADC0">ADC0<span>0x40012000</span></a>
+<a href="#ADC1">ADC1<span>0x40012400</span></a>
+<a href="#WDT0">WDT0<span>0x40013000</span></a>
+<a href="#WDT1">WDT1<span>0x40013400</span></a>
+<a href="#CRC">CRC<span>0x40014000</span></a>
+<a href="#PWMA">PWMA<span>0x40015000</span></a>
+<a href="#PWMB">PWMB<span>0x40015100</span></a>
+<a href="#DMA">DMA<span>0x40016000</span></a>
+</div>
+<fieldset class="theme">
+<legend>Appearance</legend>
+<label><input type="radio" name="theme" value="system" checked autocomplete="off"><span>System</span></label>
+<label><input type="radio" name="theme" value="light" autocomplete="off"><span>Light</span></label>
+<label><input type="radio" name="theme" value="dark" autocomplete="off"><span>Dark</span></label>
+</fieldset>
+</nav>
+<main id="rf:overview">
 <header>
-<h1>DemoMCU</h1>
+<h1><span>DemoMCU · </span>Overview</h1>
 <p class="desc">Minimal demo device used by the regforge test suite</p>
-<table class="facts">
+<div class="specs">
+<div><table class="facts">
 <caption>Device</caption>
 <tr><th>Vendor</th><td>DemoCorp</td></tr>
 <tr><th>Series</th><td>DemoSeries</td></tr>
@@ -60,8 +326,13 @@ details pre { white-space: pre-wrap; }
 <tr><th>Address unit</th><td>8 bits</td></tr>
 <tr><th>Bus width</th><td>32 bits</td></tr>
 </table>
-
-<table class="facts">
+<details>
+<summary>Licence</summary>
+<pre>Copyright (c) 2024 DemoCorp.
+Licensed under the Apache License, Version 2.0.</pre>
+</details>
+</div>
+<div><table class="facts">
 <caption>Processor</caption>
 <tr><th>Core</th><td>CM0PLUS</td></tr>
 <tr><th>Revision</th><td>r0p1</td></tr>
@@ -72,17 +343,13 @@ details pre { white-space: pre-wrap; }
 <tr><th>NVIC priority bits</th><td>2</td></tr>
 <tr><th>Interrupts</th><td>32</td></tr>
 </table>
-
-<details>
-<summary>Licence</summary>
-<pre>Copyright (c) 2024 DemoCorp.
-Licensed under the Apache License, Version 2.0.</pre>
-</details>
-
+</div>
+</div>
 </header>
-<nav>
-<h2>Peripherals</h2>
-<table>
+<nav id="rf:peripherals" aria-label="Peripheral index">
+<h2>Peripherals <span class="count">16</span></h2>
+<div class="scroll">
+<table class="peripheral-list">
 <tr><th>Peripheral</th><th>Base address</th><th>Interrupts</th><th>Description</th></tr>
 <tr><td><a href="#GPIOA">GPIOA</a></td><td class="mono">0x40020000</td><td></td><td>General purpose I/O port A</td></tr>
 
@@ -117,21 +384,31 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td><a href="#DMA">DMA</a></td><td class="mono">0x40016000</td><td></td><td>Direct memory access</td></tr>
 
 </table>
+</div>
 </nav>
+<div class="catalog" id="rf:all">
 <section class="peripheral" id="GPIOA">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>GPIOA</h2>
+<p class="desc">General purpose I/O port A</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40020000</b></span>
 </div>
-<p class="desc">General purpose I/O port A</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x020</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#GPIOA.MODER">MODER</a></td><td>32 bits</td><td>RW</td><td class="mono">0x00000000</td><td>Mode register</td></tr>
 
@@ -140,8 +417,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x014</td><td><a href="#GPIOA.ODR">ODR</a></td><td>32 bits</td><td>RW</td><td class="mono">0x00000000</td><td>Output data register</td></tr>
 
 </table>
+</div>
 <article class="register" id="GPIOA.MODER">
-<h3>MODER</h3>
+<h3><a class="parent" href="#GPIOA">GPIOA</a> <span aria-hidden="true">/</span> MODER</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40020000</b></span>
@@ -153,13 +431,17 @@ Licensed under the Apache License, Version 2.0.</pre>
 <ul class="notes">
 <li>only the listed values may be written</li>
 </ul>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="28" class="reserved"></td><td colspan="2" class="field">MODE1</td><td colspan="2" class="field">MODE0</td></tr>
-<tr class="resets"><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="28" class="reserved"></td><td colspan="2" class="field">MODE1</td><td colspan="2" class="field">MODE0</td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table>
+</div>
 
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[1:0]</td><td>MODE0</td><td>RW</td><td class="mono">0x0</td><td>
 <div class="desc">Pin mode</div>
@@ -200,10 +482,11 @@ Licensed under the Apache License, Version 2.0.</pre>
 </td></tr>
 
 </table>
+</div>
 </article>
 
 <article class="register" id="GPIOA.IDR">
-<h3>IDR</h3>
+<h3><a class="parent" href="#GPIOA">GPIOA</a> <span aria-hidden="true">/</span> IDR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x010</b></span>
 <span>Address <b class="mono">0x40020010</b></span>
@@ -212,16 +495,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Input data register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="GPIOA.ODR">
-<h3>ODR</h3>
+<h3><a class="parent" href="#GPIOA">GPIOA</a> <span aria-hidden="true">/</span> ODR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x014</b></span>
 <span>Address <b class="mono">0x40020014</b></span>
@@ -231,13 +517,17 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset mask <b class="mono">0x0000FFFF</b></span>
 </div>
 <p class="desc">Output data register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="16" class="reserved"></td><td colspan="1" class="field">OD[15]</td><td colspan="1" class="field">OD[14]</td><td colspan="1" class="field">OD[13]</td><td colspan="1" class="field">OD[12]</td><td colspan="1" class="field">OD[11]</td><td colspan="1" class="field">OD[10]</td><td colspan="1" class="field">OD[9]</td><td colspan="1" class="field">OD[8]</td><td colspan="1" class="field">OD[7]</td><td colspan="1" class="field">OD[6]</td><td colspan="1" class="field">OD[5]</td><td colspan="1" class="field">OD[4]</td><td colspan="1" class="field">OD[3]</td><td colspan="1" class="field">OD[2]</td><td colspan="1" class="field">OD[1]</td><td colspan="1" class="field">OD[0]</td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="16" class="reserved"></td><td colspan="1" class="field">OD[15]</td><td colspan="1" class="field">OD[14]</td><td colspan="1" class="field">OD[13]</td><td colspan="1" class="field">OD[12]</td><td colspan="1" class="field">OD[11]</td><td colspan="1" class="field">OD[10]</td><td colspan="1" class="field">OD[9]</td><td colspan="1" class="field">OD[8]</td><td colspan="1" class="field">OD[7]</td><td colspan="1" class="field">OD[6]</td><td colspan="1" class="field">OD[5]</td><td colspan="1" class="field">OD[4]</td><td colspan="1" class="field">OD[3]</td><td colspan="1" class="field">OD[2]</td><td colspan="1" class="field">OD[1]</td><td colspan="1" class="field">OD[0]</td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table>
+</div>
 
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[0]</td><td>OD</td><td>RW</td><td class="mono">0x0</td><td>
 <div class="desc">Port output data bit</div>
@@ -247,18 +537,23 @@ Licensed under the Apache License, Version 2.0.</pre>
 </td></tr>
 
 </table>
+</div>
 </article>
 
 </section>
 
 <section class="peripheral" id="UART0">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>UART0</h2>
+<p class="desc">Universal async receiver/transmitter</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40004000</b></span>
 <span>Group <b>UART</b></span>
 </div>
-<p class="desc">Universal async receiver/transmitter</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x008</td><td>registers</td></tr>
@@ -266,22 +561,31 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x008</td><td class="mono">0x020</td><td>buffer</td></tr>
 
 </table>
+</div>
+</div>
+<div>
 <h3>Interrupts</h3>
+<div class="scroll">
 <table>
 <tr><th>Name</th><th>Vector</th><th>Description</th></tr>
 <tr><td>UART0</td><td>20</td><td>UART0 global interrupt</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#UART0.DR">DR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Data register</td></tr>
 
 <tr><td class="mono">0x004</td><td><a href="#UART0.SR">SR</a></td><td>32 bits</td><td>RO</td><td class="mono">–</td><td>Status register</td></tr>
 
 </table>
+</div>
 <article class="register" id="UART0.DR">
-<h3>DR</h3>
+<h3><a class="parent" href="#UART0">UART0</a> <span aria-hidden="true">/</span> DR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40004000</b></span>
@@ -290,13 +594,17 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Data register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="23" class="reserved"></td><td colspan="1" class="field">BRK</td><td colspan="8" class="field">DATA</td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="23" class="reserved"></td><td colspan="1" class="field">BRK</td><td colspan="8" class="field">DATA</td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[7:0]</td><td>DATA</td><td>RW</td><td class="mono">–</td><td>
 <div class="desc">Received byte on read, byte to send on write</div>
@@ -325,10 +633,11 @@ Licensed under the Apache License, Version 2.0.</pre>
 </td></tr>
 
 </table>
+</div>
 </article>
 
 <article class="register" id="UART0.SR">
-<h3>SR</h3>
+<h3><a class="parent" href="#UART0">UART0</a> <span aria-hidden="true">/</span> SR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40004004</b></span>
@@ -337,13 +646,17 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Status register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="31" class="reserved"></td><td colspan="1" class="field">TXE</td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="31" class="reserved"></td><td colspan="1" class="field">TXE</td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[0]</td><td>TXE</td><td>RO</td><td class="mono">–</td><td>
 <div class="desc">Transmit buffer empty</div>
@@ -358,18 +671,23 @@ Licensed under the Apache License, Version 2.0.</pre>
 </td></tr>
 
 </table>
+</div>
 </article>
 
 </section>
 
 <section class="peripheral" id="UART1">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>UART1</h2>
+<p class="desc">UART, instance 1</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40004400</b></span>
-<span>Same layout as <a href="#UART0">UART0</a></span>
+<span>Derived from <a href="#UART0">UART0</a></span>
 </div>
-<p class="desc">UART, instance 1</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x008</td><td>registers</td></tr>
@@ -377,22 +695,31 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x008</td><td class="mono">0x020</td><td>buffer</td></tr>
 
 </table>
+</div>
+</div>
+<div>
 <h3>Interrupts</h3>
+<div class="scroll">
 <table>
 <tr><th>Name</th><th>Vector</th><th>Description</th></tr>
 <tr><td>UART1</td><td>21</td><td>UART1 global interrupt</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#UART1.DR">DR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Data register</td></tr>
 
 <tr><td class="mono">0x004</td><td><a href="#UART1.SR">SR</a></td><td>32 bits</td><td>RO</td><td class="mono">–</td><td>Status register</td></tr>
 
 </table>
+</div>
 <article class="register" id="UART1.DR">
-<h3>DR</h3>
+<h3><a class="parent" href="#UART1">UART1</a> <span aria-hidden="true">/</span> DR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40004400</b></span>
@@ -401,13 +728,17 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Data register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="23" class="reserved"></td><td colspan="1" class="field">BRK</td><td colspan="8" class="field">DATA</td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="23" class="reserved"></td><td colspan="1" class="field">BRK</td><td colspan="8" class="field">DATA</td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[7:0]</td><td>DATA</td><td>RW</td><td class="mono">–</td><td>
 <div class="desc">Received byte on read, byte to send on write</div>
@@ -436,10 +767,11 @@ Licensed under the Apache License, Version 2.0.</pre>
 </td></tr>
 
 </table>
+</div>
 </article>
 
 <article class="register" id="UART1.SR">
-<h3>SR</h3>
+<h3><a class="parent" href="#UART1">UART1</a> <span aria-hidden="true">/</span> SR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40004404</b></span>
@@ -448,13 +780,17 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Status register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="31" class="reserved"></td><td colspan="1" class="field">TXE</td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="31" class="reserved"></td><td colspan="1" class="field">TXE</td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[0]</td><td>TXE</td><td>RO</td><td class="mono">–</td><td>
 <div class="desc">Transmit buffer empty</div>
@@ -469,31 +805,44 @@ Licensed under the Apache License, Version 2.0.</pre>
 </td></tr>
 
 </table>
+</div>
 </article>
 
 </section>
 
 <section class="peripheral" id="SPI0">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>SPI0</h2>
+<p class="desc">Serial peripheral interface</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40008000</b></span>
 <span>Group <b>SPI</b></span>
 </div>
-<p class="desc">Serial peripheral interface</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x400</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+<div>
 <h3>Interrupts</h3>
+<div class="scroll">
 <table>
 <tr><th>Name</th><th>Vector</th><th>Description</th></tr>
 <tr><td>SPI0</td><td>30</td><td>SPI0 interrupt</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#SPI0.CR">CR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register</td></tr>
 
@@ -502,8 +851,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x004</td><td><a href="#SPI0.RXD">RXD</a></td><td>32 bits</td><td>RO</td><td class="mono">–</td><td>Receive data (read view of DR)</td></tr>
 
 </table>
+</div>
 <article class="register" id="SPI0.CR">
-<h3>CR</h3>
+<h3><a class="parent" href="#SPI0">SPI0</a> <span aria-hidden="true">/</span> CR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40008000</b></span>
@@ -512,16 +862,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="SPI0.DR">
-<h3>DR</h3>
+<h3><a class="parent" href="#SPI0">SPI0</a> <span aria-hidden="true">/</span> DR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40008004</b></span>
@@ -530,17 +883,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Data register</p>
-<p class="alt">Shares this address with RXD: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#SPI0.RXD">RXD</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="SPI0.RXD">
-<h3>RXD</h3>
+<h3><a class="parent" href="#SPI0">SPI0</a> <span aria-hidden="true">/</span> RXD</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40008004</b></span>
@@ -549,38 +905,53 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Receive data (read view of DR)</p>
-<p class="alt">Shares this address with DR: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#SPI0.DR">DR</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="SPI1">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>SPI1</h2>
+<p class="desc">Serial peripheral interface</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40008400</b></span>
 <span>Group <b>SPI</b></span>
 </div>
-<p class="desc">Serial peripheral interface</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x400</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+<div>
 <h3>Interrupts</h3>
+<div class="scroll">
 <table>
 <tr><th>Name</th><th>Vector</th><th>Description</th></tr>
 <tr><td>SPI1</td><td>30</td><td>SPI1 interrupt</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#SPI1.CR">CR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register</td></tr>
 
@@ -589,8 +960,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x004</td><td><a href="#SPI1.RXD">RXD</a></td><td>32 bits</td><td>RO</td><td class="mono">–</td><td>Receive data (read view of DR)</td></tr>
 
 </table>
+</div>
 <article class="register" id="SPI1.CR">
-<h3>CR</h3>
+<h3><a class="parent" href="#SPI1">SPI1</a> <span aria-hidden="true">/</span> CR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40008400</b></span>
@@ -599,16 +971,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="SPI1.DR">
-<h3>DR</h3>
+<h3><a class="parent" href="#SPI1">SPI1</a> <span aria-hidden="true">/</span> DR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40008404</b></span>
@@ -617,17 +992,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Data register</p>
-<p class="alt">Shares this address with RXD: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#SPI1.RXD">RXD</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="SPI1.RXD">
-<h3>RXD</h3>
+<h3><a class="parent" href="#SPI1">SPI1</a> <span aria-hidden="true">/</span> RXD</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40008404</b></span>
@@ -636,31 +1014,42 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Receive data (read view of DR)</p>
-<p class="alt">Shares this address with DR: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#SPI1.DR">DR</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="TIM1">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>TIM1</h2>
+<p class="desc">Advanced timer</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40010000</b></span>
 <span>Group <b>TIM1</b></span>
 </div>
-<p class="desc">Advanced timer</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x020</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+<div>
 <h3>Interrupts</h3>
+<div class="scroll">
 <table>
 <tr><th>Name</th><th>Vector</th><th>Description</th></tr>
 <tr><td>TIM1_UP</td><td>25</td><td>TIM1 update</td></tr>
@@ -668,8 +1057,12 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td>TIM1_BRK</td><td>26</td><td>TIM1 break</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#TIM1.CR1">CR1</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register 1</td></tr>
 
@@ -682,8 +1075,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x00C</td><td><a href="#TIM1.CCMR1_Input">CCMR1_Input</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Capture/compare mode (input)</td></tr>
 
 </table>
+</div>
 <article class="register" id="TIM1.CR1">
-<h3>CR1</h3>
+<h3><a class="parent" href="#TIM1">TIM1</a> <span aria-hidden="true">/</span> CR1</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40010000</b></span>
@@ -692,16 +1086,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register 1</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="TIM1.ARR">
-<h3>ARR</h3>
+<h3><a class="parent" href="#TIM1">TIM1</a> <span aria-hidden="true">/</span> ARR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40010004</b></span>
@@ -710,16 +1107,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Auto-reload register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="TIM1.RCR">
-<h3>RCR</h3>
+<h3><a class="parent" href="#TIM1">TIM1</a> <span aria-hidden="true">/</span> RCR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x008</b></span>
 <span>Address <b class="mono">0x40010008</b></span>
@@ -728,16 +1128,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Repetition counter (advanced only)</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="TIM1.CCMR1_Output">
-<h3>CCMR1_Output</h3>
+<h3><a class="parent" href="#TIM1">TIM1</a> <span aria-hidden="true">/</span> CCMR1_Output</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x00C</b></span>
 <span>Address <b class="mono">0x4001000C</b></span>
@@ -746,14 +1149,18 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Capture/compare mode (output)</p>
-<p class="alt">Shares this address with CCMR1_Input: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#TIM1.CCMR1_Input">CCMR1_Input</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="25" class="reserved"></td><td colspan="3" class="field">OC1M</td><td colspan="2" class="reserved"></td><td colspan="2" class="field">CC1S</td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="25" class="reserved"></td><td colspan="3" class="field">OC1M</td><td colspan="2" class="reserved"></td><td colspan="2" class="field">CC1S</td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[1:0]</td><td>CC1S</td><td>RW</td><td class="mono">–</td><td>
 <div class="desc">Capture/compare 1 selection</div>
@@ -764,10 +1171,11 @@ Licensed under the Apache License, Version 2.0.</pre>
 </td></tr>
 
 </table>
+</div>
 </article>
 
 <article class="register" id="TIM1.CCMR1_Input">
-<h3>CCMR1_Input</h3>
+<h3><a class="parent" href="#TIM1">TIM1</a> <span aria-hidden="true">/</span> CCMR1_Input</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x00C</b></span>
 <span>Address <b class="mono">0x4001000C</b></span>
@@ -776,14 +1184,18 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Capture/compare mode (input)</p>
-<p class="alt">Shares this address with CCMR1_Output: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#TIM1.CCMR1_Output">CCMR1_Output</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="24" class="reserved"></td><td colspan="4" class="field">IC1F</td><td colspan="2" class="reserved"></td><td colspan="2" class="field">CC1S</td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="24" class="reserved"></td><td colspan="4" class="field">IC1F</td><td colspan="2" class="reserved"></td><td colspan="2" class="field">CC1S</td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[1:0]</td><td>CC1S</td><td>RW</td><td class="mono">–</td><td>
 <div class="desc">Capture/compare 1 selection</div>
@@ -794,33 +1206,43 @@ Licensed under the Apache License, Version 2.0.</pre>
 </td></tr>
 
 </table>
+</div>
 </article>
 
 </section>
 
 <section class="peripheral" id="TIM2">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>TIM2</h2>
+<p class="desc">General-purpose timer</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40000000</b></span>
 <span>Group <b>TIM</b></span>
 </div>
-<p class="desc">General-purpose timer</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x020</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#TIM2.CR1">CR1</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register 1</td></tr>
 
 <tr><td class="mono">0x004</td><td><a href="#TIM2.ARR">ARR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Auto-reload register</td></tr>
 
 </table>
+</div>
 <article class="register" id="TIM2.CR1">
-<h3>CR1</h3>
+<h3><a class="parent" href="#TIM2">TIM2</a> <span aria-hidden="true">/</span> CR1</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40000000</b></span>
@@ -829,16 +1251,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register 1</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="TIM2.ARR">
-<h3>ARR</h3>
+<h3><a class="parent" href="#TIM2">TIM2</a> <span aria-hidden="true">/</span> ARR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40000004</b></span>
@@ -847,39 +1272,51 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Auto-reload register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="TIM3">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>TIM3</h2>
+<p class="desc">General-purpose timer</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40000400</b></span>
 <span>Group <b>TIM</b></span>
 </div>
-<p class="desc">General-purpose timer</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x020</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#TIM3.CR1">CR1</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register 1</td></tr>
 
 <tr><td class="mono">0x004</td><td><a href="#TIM3.ARR">ARR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Auto-reload register</td></tr>
 
 </table>
+</div>
 <article class="register" id="TIM3.CR1">
-<h3>CR1</h3>
+<h3><a class="parent" href="#TIM3">TIM3</a> <span aria-hidden="true">/</span> CR1</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40000400</b></span>
@@ -888,16 +1325,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register 1</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="TIM3.ARR">
-<h3>ARR</h3>
+<h3><a class="parent" href="#TIM3">TIM3</a> <span aria-hidden="true">/</span> ARR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40000404</b></span>
@@ -906,36 +1346,51 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Auto-reload register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="ADC0">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>ADC0</h2>
+<p class="desc">Analog-to-digital converter</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40012000</b></span>
 </div>
-<p class="desc">Analog-to-digital converter</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x010</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+<div>
 <h3>Interrupts</h3>
+<div class="scroll">
 <table>
 <tr><th>Name</th><th>Vector</th><th>Description</th></tr>
 <tr><td>ADC0</td><td>27</td><td>ADC0 conversion complete</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#ADC0.CR">CR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register</td></tr>
 
@@ -944,8 +1399,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x004</td><td><a href="#ADC0.DR_Cal">DR_Cal</a></td><td>32 bits</td><td>RO</td><td class="mono">–</td><td>Calibrated data (alternate group of DR)</td></tr>
 
 </table>
+</div>
 <article class="register" id="ADC0.CR">
-<h3>CR</h3>
+<h3><a class="parent" href="#ADC0">ADC0</a> <span aria-hidden="true">/</span> CR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40012000</b></span>
@@ -954,16 +1410,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="ADC0.DR">
-<h3>DR</h3>
+<h3><a class="parent" href="#ADC0">ADC0</a> <span aria-hidden="true">/</span> DR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40012004</b></span>
@@ -972,17 +1431,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Data register</p>
-<p class="alt">Shares this address with DR_Cal: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#ADC0.DR_Cal">DR_Cal</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="ADC0.DR_Cal">
-<h3>DR_Cal</h3>
+<h3><a class="parent" href="#ADC0">ADC0</a> <span aria-hidden="true">/</span> DR_Cal</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40012004</b></span>
@@ -992,38 +1454,53 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Calibrated data (alternate group of DR)</p>
-<p class="alt">Shares this address with DR: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#ADC0.DR">DR</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="ADC1">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>ADC1</h2>
+<p class="desc">ADC, instance 1</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40012400</b></span>
-<span>Same layout as <a href="#ADC0">ADC0</a></span>
+<span>Derived from <a href="#ADC0">ADC0</a></span>
 </div>
-<p class="desc">ADC, instance 1</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x010</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+<div>
 <h3>Interrupts</h3>
+<div class="scroll">
 <table>
 <tr><th>Name</th><th>Vector</th><th>Description</th></tr>
 <tr><td>ADC1</td><td>28</td><td>ADC1 conversion complete</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#ADC1.CR">CR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register</td></tr>
 
@@ -1032,8 +1509,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x004</td><td><a href="#ADC1.DR_Cal">DR_Cal</a></td><td>32 bits</td><td>RO</td><td class="mono">–</td><td>Calibrated data (alternate group of DR)</td></tr>
 
 </table>
+</div>
 <article class="register" id="ADC1.CR">
-<h3>CR</h3>
+<h3><a class="parent" href="#ADC1">ADC1</a> <span aria-hidden="true">/</span> CR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40012400</b></span>
@@ -1042,16 +1520,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="ADC1.DR">
-<h3>DR</h3>
+<h3><a class="parent" href="#ADC1">ADC1</a> <span aria-hidden="true">/</span> DR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40012404</b></span>
@@ -1060,17 +1541,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Data register</p>
-<p class="alt">Shares this address with DR_Cal: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#ADC1.DR_Cal">DR_Cal</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="ADC1.DR_Cal">
-<h3>DR_Cal</h3>
+<h3><a class="parent" href="#ADC1">ADC1</a> <span aria-hidden="true">/</span> DR_Cal</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40012404</b></span>
@@ -1080,38 +1564,50 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Calibrated data (alternate group of DR)</p>
-<p class="alt">Shares this address with DR: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#ADC1.DR">DR</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="WDT0">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>WDT0</h2>
+<p class="desc">Watchdog timer</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40013000</b></span>
 <span>Register names start with WDT_</span>
 </div>
-<p class="desc">Watchdog timer</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x010</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#WDT0.WDT_CR">WDT_CR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register</td></tr>
 
 </table>
+</div>
 <article class="register" id="WDT0.WDT_CR">
-<h3>WDT_CR</h3>
+<h3><a class="parent" href="#WDT0">WDT0</a> <span aria-hidden="true">/</span> WDT_CR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40013000</b></span>
@@ -1120,25 +1616,32 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="WDT1">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>WDT1</h2>
+<p class="desc">Watchdog, instance 1 (adds a reload register)</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40013400</b></span>
 <span>Register names start with WDT_</span>
-<span>Same layout as <a href="#WDT0">WDT0</a></span>
+<span>Derived from <a href="#WDT0">WDT0</a></span>
 </div>
-<p class="desc">Watchdog, instance 1 (adds a reload register)</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x008</td><td>registers</td></tr>
@@ -1146,16 +1649,21 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x008</td><td class="mono">0x008</td><td>reserved</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#WDT1.WDT_CR">WDT_CR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register</td></tr>
 
 <tr><td class="mono">0x004</td><td><a href="#WDT1.WDT_RELOAD">WDT_RELOAD</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Reload value</td></tr>
 
 </table>
+</div>
 <article class="register" id="WDT1.WDT_CR">
-<h3>WDT_CR</h3>
+<h3><a class="parent" href="#WDT1">WDT1</a> <span aria-hidden="true">/</span> WDT_CR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40013400</b></span>
@@ -1164,16 +1672,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="WDT1.WDT_RELOAD">
-<h3>WDT_RELOAD</h3>
+<h3><a class="parent" href="#WDT1">WDT1</a> <span aria-hidden="true">/</span> WDT_RELOAD</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x004</b></span>
 <span>Address <b class="mono">0x40013404</b></span>
@@ -1182,31 +1693,42 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Reload value</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="CRC">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>CRC</h2>
+<p class="desc">Cyclic redundancy check</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40014000</b></span>
 <span>Group <b>CRC</b></span>
 </div>
-<p class="desc">Cyclic redundancy check</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x008</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#CRC.DR">DR</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Data register</td></tr>
 
@@ -1215,8 +1737,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x000</td><td><a href="#CRC.DR16">DR16</a></td><td>16 bits</td><td>RW</td><td class="mono">–</td><td>Half-word view of DR</td></tr>
 
 </table>
+</div>
 <article class="register" id="CRC.DR">
-<h3>DR</h3>
+<h3><a class="parent" href="#CRC">CRC</a> <span aria-hidden="true">/</span> DR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40014000</b></span>
@@ -1225,17 +1748,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Data register</p>
-<p class="alt">Shares this address with DR8, DR16: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#CRC.DR8">DR8</a>, <a href="#CRC.DR16">DR16</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="CRC.DR8">
-<h3>DR8</h3>
+<h3><a class="parent" href="#CRC">CRC</a> <span aria-hidden="true">/</span> DR8</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40014000</b></span>
@@ -1244,17 +1770,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Byte-wide view of DR</p>
-<p class="alt">Shares this address with DR, DR16: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#CRC.DR">DR</a>, <a href="#CRC.DR16">DR16</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="8" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="8" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="CRC.DR16">
-<h3>DR16</h3>
+<h3><a class="parent" href="#CRC">CRC</a> <span aria-hidden="true">/</span> DR16</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40014000</b></span>
@@ -1263,33 +1792,44 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Half-word view of DR</p>
-<p class="alt">Shares this address with DR, DR8: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#CRC.DR">DR</a>, <a href="#CRC.DR8">DR8</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="16" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="16" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="PWMA">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>PWMA</h2>
+<p class="desc">Pulse-width modulator</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40015000</b></span>
 <span>Group <b>PWM</b></span>
 <span>copy 1 of 2 of PWM%s</span>
 </div>
-<p class="desc">Pulse-width modulator</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x100</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#PWMA.CTRL">CTRL</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register</td></tr>
 
@@ -1306,8 +1846,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x028</td><td><a href="#PWMA.DTR1">DTR1</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Dead time (raw view)</td></tr>
 
 </table>
+</div>
 <article class="register" id="PWMA.CTRL">
-<h3>CTRL</h3>
+<h3><a class="parent" href="#PWMA">PWMA</a> <span aria-hidden="true">/</span> CTRL</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40015000</b></span>
@@ -1316,16 +1857,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMA.CC">
-<h3>CC</h3>
+<h3><a class="parent" href="#PWMA">PWMA</a> <span aria-hidden="true">/</span> CC</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x010</b></span>
 <span>Address <b class="mono">0x40015010</b></span>
@@ -1335,17 +1879,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Capture/compare channel</p>
 <p class="alt">array of 4, 0x4 units apart</p>
-<p class="alt">Shares this address with CCI: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMA.CCI">CCI</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMA.CCI">
-<h3>CCI</h3>
+<h3><a class="parent" href="#PWMA">PWMA</a> <span aria-hidden="true">/</span> CCI</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x010</b></span>
 <span>Address <b class="mono">0x40015010</b></span>
@@ -1355,17 +1902,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Capture/compare channel (input capture view)</p>
 <p class="alt">array of 4, 0x4 units apart</p>
-<p class="alt">Shares this address with CC: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMA.CC">CC</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMA.DT0">
-<h3>DT0</h3>
+<h3><a class="parent" href="#PWMA">PWMA</a> <span aria-hidden="true">/</span> DT0</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x020</b></span>
 <span>Address <b class="mono">0x40015020</b></span>
@@ -1375,17 +1925,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Dead time</p>
 <p class="alt">copy 1 of 2 of DT%s</p>
-<p class="alt">Shares this address with DTR0: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMA.DTR0">DTR0</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMA.DTR0">
-<h3>DTR0</h3>
+<h3><a class="parent" href="#PWMA">PWMA</a> <span aria-hidden="true">/</span> DTR0</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x020</b></span>
 <span>Address <b class="mono">0x40015020</b></span>
@@ -1395,17 +1948,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Dead time (raw view)</p>
 <p class="alt">copy 1 of 2 of DTR%s</p>
-<p class="alt">Shares this address with DT0: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMA.DT0">DT0</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMA.DT1">
-<h3>DT1</h3>
+<h3><a class="parent" href="#PWMA">PWMA</a> <span aria-hidden="true">/</span> DT1</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x028</b></span>
 <span>Address <b class="mono">0x40015028</b></span>
@@ -1415,17 +1971,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Dead time</p>
 <p class="alt">copy 2 of 2 of DT%s</p>
-<p class="alt">Shares this address with DTR1: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMA.DTR1">DTR1</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMA.DTR1">
-<h3>DTR1</h3>
+<h3><a class="parent" href="#PWMA">PWMA</a> <span aria-hidden="true">/</span> DTR1</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x028</b></span>
 <span>Address <b class="mono">0x40015028</b></span>
@@ -1435,33 +1994,44 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Dead time (raw view)</p>
 <p class="alt">copy 2 of 2 of DTR%s</p>
-<p class="alt">Shares this address with DT1: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMA.DT1">DT1</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="PWMB">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>PWMB</h2>
+<p class="desc">Pulse-width modulator</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40015100</b></span>
 <span>Group <b>PWM</b></span>
 <span>copy 2 of 2 of PWM%s</span>
 </div>
-<p class="desc">Pulse-width modulator</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x100</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#PWMB.CTRL">CTRL</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Control register</td></tr>
 
@@ -1478,8 +2048,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x028</td><td><a href="#PWMB.DTR1">DTR1</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Dead time (raw view)</td></tr>
 
 </table>
+</div>
 <article class="register" id="PWMB.CTRL">
-<h3>CTRL</h3>
+<h3><a class="parent" href="#PWMB">PWMB</a> <span aria-hidden="true">/</span> CTRL</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40015100</b></span>
@@ -1488,16 +2059,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Control register</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMB.CC">
-<h3>CC</h3>
+<h3><a class="parent" href="#PWMB">PWMB</a> <span aria-hidden="true">/</span> CC</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x010</b></span>
 <span>Address <b class="mono">0x40015110</b></span>
@@ -1507,17 +2081,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Capture/compare channel</p>
 <p class="alt">array of 4, 0x4 units apart</p>
-<p class="alt">Shares this address with CCI: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMB.CCI">CCI</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMB.CCI">
-<h3>CCI</h3>
+<h3><a class="parent" href="#PWMB">PWMB</a> <span aria-hidden="true">/</span> CCI</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x010</b></span>
 <span>Address <b class="mono">0x40015110</b></span>
@@ -1527,17 +2104,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Capture/compare channel (input capture view)</p>
 <p class="alt">array of 4, 0x4 units apart</p>
-<p class="alt">Shares this address with CC: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMB.CC">CC</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMB.DT0">
-<h3>DT0</h3>
+<h3><a class="parent" href="#PWMB">PWMB</a> <span aria-hidden="true">/</span> DT0</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x020</b></span>
 <span>Address <b class="mono">0x40015120</b></span>
@@ -1547,17 +2127,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Dead time</p>
 <p class="alt">copy 1 of 2 of DT%s</p>
-<p class="alt">Shares this address with DTR0: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMB.DTR0">DTR0</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMB.DTR0">
-<h3>DTR0</h3>
+<h3><a class="parent" href="#PWMB">PWMB</a> <span aria-hidden="true">/</span> DTR0</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x020</b></span>
 <span>Address <b class="mono">0x40015120</b></span>
@@ -1567,17 +2150,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Dead time (raw view)</p>
 <p class="alt">copy 1 of 2 of DTR%s</p>
-<p class="alt">Shares this address with DT0: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMB.DT0">DT0</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMB.DT1">
-<h3>DT1</h3>
+<h3><a class="parent" href="#PWMB">PWMB</a> <span aria-hidden="true">/</span> DT1</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x028</b></span>
 <span>Address <b class="mono">0x40015128</b></span>
@@ -1587,17 +2173,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Dead time</p>
 <p class="alt">copy 2 of 2 of DT%s</p>
-<p class="alt">Shares this address with DTR1: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMB.DTR1">DTR1</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="PWMB.DTR1">
-<h3>DTR1</h3>
+<h3><a class="parent" href="#PWMB">PWMB</a> <span aria-hidden="true">/</span> DTR1</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x028</b></span>
 <span>Address <b class="mono">0x40015128</b></span>
@@ -1607,31 +2196,42 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Dead time (raw view)</p>
 <p class="alt">copy 2 of 2 of DTR%s</p>
-<p class="alt">Shares this address with DT1: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#PWMB.DT1">DT1</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
 <section class="peripheral" id="DMA">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>DMA</h2>
+<p class="desc">Direct memory access</p>
 <div class="meta">
 <span>Base address <b class="mono">0x40016000</b></span>
 </div>
-<p class="desc">Direct memory access</p>
+<div class="resources">
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 <tr><td class="mono">0x000</td><td class="mono">0x100</td><td>registers</td></tr>
 
 </table>
+</div>
+</div>
+</div>
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">0x000</td><td><a href="#DMA.CFG">CFG</a></td><td>32 bits</td><td>RW</td><td class="mono">–</td><td>Global configuration</td></tr>
 
@@ -1650,8 +2250,9 @@ Licensed under the Apache License, Version 2.0.</pre>
 <tr><td class="mono">0x054</td><td><a href="#DMA.STAT.ERR">STAT.ERR</a></td><td>32 bits</td><td>RO</td><td class="mono">–</td><td>Error flags</td></tr>
 
 </table>
+</div>
 <article class="register" id="DMA.CFG">
-<h3>CFG</h3>
+<h3><a class="parent" href="#DMA">DMA</a> <span aria-hidden="true">/</span> CFG</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x000</b></span>
 <span>Address <b class="mono">0x40016000</b></span>
@@ -1660,16 +2261,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Global configuration</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="DMA.CH.CTRL">
-<h3>CH.CTRL</h3>
+<h3><a class="parent" href="#DMA">DMA</a> <span aria-hidden="true">/</span> CH.CTRL</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x010</b></span>
 <span>Address <b class="mono">0x40016010</b></span>
@@ -1679,23 +2283,28 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Channel control</p>
 <p class="alt">array of 4, 0x10 units apart</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="31" class="reserved"></td><td colspan="1" class="field">EN</td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="31" class="reserved"></td><td colspan="1" class="field">EN</td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 <tr><td class="mono">[0]</td><td>EN</td><td>RW</td><td class="mono">–</td><td>
 <div class="desc">Channel enable</div>
 </td></tr>
 
 </table>
+</div>
 </article>
 
 <article class="register" id="DMA.CH.SRC">
-<h3>CH.SRC</h3>
+<h3><a class="parent" href="#DMA">DMA</a> <span aria-hidden="true">/</span> CH.SRC</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x014</b></span>
 <span>Address <b class="mono">0x40016014</b></span>
@@ -1705,16 +2314,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Source address</p>
 <p class="alt">array of 4, 0x10 units apart</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="DMA.CH.DST">
-<h3>CH.DST</h3>
+<h3><a class="parent" href="#DMA">DMA</a> <span aria-hidden="true">/</span> CH.DST</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x018</b></span>
 <span>Address <b class="mono">0x40016018</b></span>
@@ -1724,16 +2336,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Destination address</p>
 <p class="alt">array of 4, 0x10 units apart</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="DMA.CH.XFER_Mem">
-<h3>CH.XFER_Mem</h3>
+<h3><a class="parent" href="#DMA">DMA</a> <span aria-hidden="true">/</span> CH.XFER_Mem</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x01C</b></span>
 <span>Address <b class="mono">0x4001601C</b></span>
@@ -1743,17 +2358,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Transfer control (memory side)</p>
 <p class="alt">array of 4, 0x10 units apart</p>
-<p class="alt">Shares this address with XFER_Periph: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#DMA.CH.XFER_Periph">XFER_Periph</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="DMA.CH.XFER_Periph">
-<h3>CH.XFER_Periph</h3>
+<h3><a class="parent" href="#DMA">DMA</a> <span aria-hidden="true">/</span> CH.XFER_Periph</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x01C</b></span>
 <span>Address <b class="mono">0x4001601C</b></span>
@@ -1763,17 +2381,20 @@ Licensed under the Apache License, Version 2.0.</pre>
 </div>
 <p class="desc">Transfer control (peripheral side)</p>
 <p class="alt">array of 4, 0x10 units apart</p>
-<p class="alt">Shares this address with XFER_Mem: the same bits, a different layout.</p>
+<p class="alt">Shares this address with <a href="#DMA.CH.XFER_Mem">XFER_Mem</a>. Each view has its own layout.</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="DMA.STAT.FLAGS">
-<h3>STAT.FLAGS</h3>
+<h3><a class="parent" href="#DMA">DMA</a> <span aria-hidden="true">/</span> STAT.FLAGS</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x050</b></span>
 <span>Address <b class="mono">0x40016050</b></span>
@@ -1782,16 +2403,19 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Channel flags</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 <article class="register" id="DMA.STAT.ERR">
-<h3>STAT.ERR</h3>
+<h3><a class="parent" href="#DMA">DMA</a> <span aria-hidden="true">/</span> STAT.ERR</h3>
 <div class="meta">
 <span>Offset <b class="mono">0x054</b></span>
 <span>Address <b class="mono">0x40016054</b></span>
@@ -1800,20 +2424,25 @@ Licensed under the Apache License, Version 2.0.</pre>
 <span>Reset <b class="mono">–</b></span>
 </div>
 <p class="desc">Error flags</p>
+<div class="scroll">
 <table class="bitmap">
-<tr class="numbers"><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
-<tr class="fields"><td colspan="32" class="reserved"></td></tr>
-<tr class="resets"><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<caption>Bit map</caption>
+<tr class="numbers"><th scope="row">Bit</th><td>31</td><td>30</td><td>29</td><td>28</td><td>27</td><td>26</td><td>25</td><td>24</td><td>23</td><td>22</td><td>21</td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+<tr class="fields"><th scope="row">Field</th><td colspan="32" class="reserved"></td></tr>
+<tr class="resets"><th scope="row">Reset</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
+</div>
 
 </article>
 
 </section>
 
+</div>
 <footer>
 Generated by regforge 0.0.1 from <b>minimal.svd</b> (sha256 <span class="mono" title="bacfd7f497cce95694602a71a1233a0c889f99ea88cce238b6d3c674143d1421">bacfd7f497cce956</span>).<br>
 Command: <span class="mono">regforge tests/fixtures/svd/minimal.svd -o tests/golden/html/minimal.html</span>
 </footer>
 
+</main>
 </body>
 </html>

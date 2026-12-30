@@ -1,5 +1,5 @@
 <article class="register" id="{{ anchor }}">
-<h3>{{ path }}{% if display_name %}<small>{{ display_name }}</small>{% endif %}</h3>
+<h3><a class="parent" href="#{{ parent_anchor }}">{{ parent }}</a> <span aria-hidden="true">/</span> {{ path }}{% if display_name %}<small>{{ display_name }}</small>{% endif %}</h3>
 <div class="meta">
 <span>Offset <b class="mono">{{ offset }}</b></span>
 <span>Address <b class="mono">{{ address }}</b></span>
@@ -23,7 +23,7 @@
 <p class="alt">{{ array_note }}</p>
 {% endif %}
 {% if alternates %}
-<p class="alt">Shares this address with {{ alternates|join(", ") }}: the same bits, a different layout.</p>
+<p class="alt">Shares this address with {% for id, name in alternates %}<a href="#{{ id }}">{{ name }}</a>{{ ", " if not loop.last }}{% endfor %}. Each view has its own layout.</p>
 {% endif %}
 {% if notes %}
 <ul class="notes">
@@ -34,11 +34,13 @@
 {% endif %}
 {{ bit_map }}
 {% if fields %}
-<table>
+<div class="scroll">
+<table class="field-list">
 <tr><th>Bits</th><th>Field</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 {% for field in fields %}
 {{ field }}
 {% endfor %}
 </table>
+</div>
 {% endif %}
 </article>

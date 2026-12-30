@@ -46,9 +46,12 @@ class RegisterHtml(ElementHtml):
             notes.append(self._protection.text(register.protection))
         own = self._dim.note(register, "units")
         array = " -- ".join(n for n in (placed.note, own) if n) or None
+        cluster, separator, _ = placed.path.rpartition(".")
         return self._fill(
             "register.html.j2",
             anchor=anchor(peripheral.name, placed.path),
+            parent=peripheral.name,
+            parent_anchor=anchor(peripheral.name),
             path=placed.path,
             display_name=register.display_name,
             offset=hex_(placed.offset, facts.offset_digits),
@@ -61,7 +64,10 @@ class RegisterHtml(ElementHtml):
             reset_mask=self._reset.register_mask(register),
             description=register.description,
             array_note=array,
-            alternates=list(placed.alternates),
+            alternates=[
+                (anchor(peripheral.name, cluster + separator + name), name)
+                for name in placed.alternates
+            ],
             notes=notes,
             bit_map=self._bit_map.render(register, facts),
             fields=[self._field.render(register, f) for f in register.fields],

@@ -1,20 +1,45 @@
 # Array rules
 
-**Read from:** [`dim`, `dimIncrement`, `dimIndex`](../../formats/svd.md#arrays) &nbsp;·&nbsp; **Emitted as:** [array members and indexed macros](../../targets/c.md#array-members)
-
-Add an input format or an output target and only those two links change;
-the rule below is unchanged.
-
+**Read from:** [`dim`, `dimIncrement`, `dimIndex`](../../formats/svd.md#arrays) &nbsp;·&nbsp; **Emitted as:** [HTML register entries](../../targets/html.md) and [C array members](../../targets/c.md#array-members)
 
 An element that exists several times over is written once, as a template, with
 `dim` saying how many copies, `dimIncrement` how far apart, and `%s` in the
 name where each copy's label goes. The three values mean the same thing on a
 peripheral, a cluster, a register and a field.
 
-Code: `regforge/resolve.py` (`expand_dim`), `regforge/layout.py`,
-`regforge/check.py` (`check_address_math`).
-Tests: `tests/resolve/test_dim.py`, `tests/core/test_layout.py`,
-`tests/check/test_address_math.py`, `tests/writers/c/test_arrays.py`.
+Code: `regforge/resolve.py` (`expand_dim`), `regforge/ir/device/peripheral/dim_origin.py`,
+`regforge/ir/device/peripheral/array_group.py`, `regforge/layout.py`, `regforge/check.py`.
+Tests: `tests/resolve/test_dim.py`, `tests/resolve/test_dim_origin.py`,
+`tests/ir/device/peripheral/test_array_group.py`, `tests/core/test_layout.py`,
+`tests/check/test_address_math.py`, `tests/writers/c/test_arrays.py`,
+`tests/writers/html/device/peripheral/test_dim_html.py`.
+
+## Copies and views
+
+In [DemoMCU](../../targets/html.md#registers-to-explore), the peripheral `PWMA`
+declares one template `DT%s` with `dim=2`, starting at offset `0x20` with
+`dimIncrement=8`. The SVD also gives each word a raw view called `DTR%s`
+with `alternateRegister` set to `DT%s`.
+
+| Offset | From `DT%s` | From `DTR%s` |
+|---|---|---|
+| `0x20` | `DT0` | `DTR0` |
+| `0x28` | `DT1` | `DTR1` |
+
+- **`Dim`** tells regforge to make two copies, eight address units apart.
+- **`DimOrigin`** records where one copy came from. For `DT1`, the template
+  is `DT%s`, the index is 1, the label is `"1"` and the original `Dim` is retained.
+- **`ArrayGroup`** reads down a column. `array_groups(pwma.registers)` groups
+  `DT0` with `DT1` by their template, and `DTR0` with `DTR1` by theirs.
+  `compact()` also includes ordinary registers in the result. Both helpers
+  compute a view on demand and leave the register list unchanged.
+- **[`AlternateSet`](alternates.md)** reads across a row. `DT0` and `DTR0`
+  describe the same word at `0x20`. The word at `0x28` has its own pair.
+
+HTML lists all four register names. Each entry identifies its copy number
+and the other view at the same address. A [cluster](cluster/clusters.md)
+such as `CH[%s]` stays as one array with its `Dim`. There are no individual
+channel copies to carry a `DimOrigin` or form an `ArrayGroup`.
 
 ## Rule 1: expansion runs first and only copies
 
@@ -218,6 +243,6 @@ before its base's registers are copied into each. The remaining cases:
 | `%s` in the description | Left as written. The spec substitutes in `name` (and `displayName`) only. |
 | `%s` without `dim`, a negative `dim` | Refused when the file is read; see [formats/svd.md](../../formats/svd.md#arrays). |
 | `dim` on a name without `%s` | Accepted with a warning. Every copy would be one identifier, so the index (or `dimIndex` label) is appended: `UART` with `dim` 4 becomes `UART0`..`UART3`. Put `%s` in the name to choose where it goes. |
-| `derivedFrom` naming the template (`UART%s`) | Not found: the template is gone once expanded. Name a copy instead. |
+| `derivedFrom` naming the template (`UART%s`) | Resolves to the first copy with a warning, as in Rule 8. Name a specific copy to avoid the warning. |
 | Running expansion twice | No change. Copies carry no `dim`, and a kept array's `dim` is flagged as one, so neither is a template any more. |
 | A stem with a dangling underscore (`PORT_%s`) | `PORT`. |

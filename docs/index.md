@@ -9,7 +9,9 @@ Today that is CMSIS-SVD in, and a C header or an HTML register reference out.
   output, with input, output, and corner cases for each.
 - **[CMSIS-SVD](rules/formats/svd.md)** — what is read from the file, and what
   is not.
-- **[C](rules/targets/c.md)** — how the output is spelled.
+- **[HTML register reference](rules/targets/html.md)** — explore the generated
+  DemoMCU reference in your browser and download its SVD.
+- **[C header](rules/targets/c.md)** — see the generated types and macros.
 
 ## Install and run
 

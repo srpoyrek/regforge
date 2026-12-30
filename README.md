@@ -27,10 +27,12 @@ Between the reader and the writer, the same passes run for every target:
 3. **Group alternate views** of one word into an `AlternateSet`: a register with
    no alternates is a set of one view, registers declared as alternates of one
    another (`alternateRegister`, or a name reused in another `alternateGroup`)
-   are a set of several, emitted as one C union.
-4. **Fill inherited defaults** (`size`, `access`, `resetValue`, `resetMask`).
-5. **Run the consistency checks.** Findings are printed to stderr; none is
-   dropped silently.
+   are a set of several. HTML lists each view and C emits a union.
+4. **Apply register name prefixes and suffixes** from the peripheral's
+   `prependToName` and `appendToName`, including inside clusters.
+5. **Fill inherited defaults** for size, access, reset value and reset mask.
+   Fields also inherit their register's write constraint unless they override it.
+6. **Run the consistency checks** and print findings to stderr.
 
 ## Installation
 
@@ -91,9 +93,11 @@ interrupts, a register table, and for every register its offset and address,
 size, access, reset value and mask, bit map, fields and enumerated values
 (including catch-all entries and don't-care patterns such as `0b01xx`), the
 registers that share its address, and notes on what reading or writing it does.
-There is no script and no external file, and the page prints one peripheral to a
-page, so a browser's "save as PDF" makes the PDF. The same input gives the same
-bytes.
+The file works offline and needs no scripts. Choose a peripheral or **All
+registers** and follow links between alternate views. The default **System**
+theme follows the device appearance, with **Light** and **Dark** overrides.
+Printing includes every peripheral, each starting on a new page. [Explore the generated DemoMCU reference](https://srpoyrek.github.io/regforge/rules/targets/html/)
+or open [the same HTML file](tests/golden/html/minimal.html) locally in a browser.
 
 ## Compiler support
 

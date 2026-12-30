@@ -1,15 +1,20 @@
 # Cluster rules
 
-**Read from:** [`cluster`](../../../formats/svd.md#cluster) &nbsp;·&nbsp; **Emitted as:** [cluster members](../../../targets/c.md#cluster-members)
-
-Add an input format or an output target and only those two links change;
-the rule below is unchanged.
-
+**Read from:** [`cluster`](../../../formats/svd.md#cluster) &nbsp;·&nbsp; **Emitted as:** [HTML register paths](../../../targets/html.md) and [C cluster members](../../../targets/c.md#cluster-members)
 
 A cluster is a named group of registers inside a peripheral, at an offset of
 its own: a DMA channel's control block, a timer's capture unit. It may nest,
 and it may be an array. It is the only container inside a peripheral; it holds
 registers and clusters, never interrupts, address blocks or fields.
+
+In [DemoMCU](../../../targets/html.md#registers-to-explore), `DMA` contains
+a channel cluster `CH` with `CTRL`, `SRC`, `DST` and two views of a transfer
+register. The [array declaration](../arrays.md#copies-and-views) `CH[%s]`
+repeats that whole block four times, with channel starts at offsets
+`0x10`, `0x20`, `0x30` and `0x40`. HTML shows the block once using names
+such as `CH.CTRL`. The [alternate views](../alternates.md) `CH.XFER_Mem`
+and `CH.XFER_Periph` both sit at offset `0x0C` inside a channel, which
+gives `0x10 + 0x0C = 0x1C` for the first channel.
 
 Code: `regforge/ir/device/peripheral/cluster/cluster.py` (`Cluster`), `regforge/layout.py` (`cluster_layout`),
 `regforge/writers/c.py` (`_cluster_types`).

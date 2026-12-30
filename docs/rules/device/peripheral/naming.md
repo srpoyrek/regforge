@@ -1,15 +1,30 @@
 # Naming rules
 
-**Read from:** [`groupName`, `headerStructName`, `derivedFrom`](../../formats/svd.md#peripheral) &nbsp;·&nbsp; **Emitted as:** [type names and aliases](../../targets/c.md#type-names)
+**Read from:** [`prependToName`, `appendToName`, `groupName`, `headerStructName`, `derivedFrom`](../../formats/svd.md#peripheral) &nbsp;·&nbsp; **Emitted as:** [HTML register entries](../../targets/html.md) and [C type names and aliases](../../targets/c.md#type-names)
 
-Add an input format or an output target and only those two links change;
-the rule below is unchanged.
+## Register prefixes and suffixes
 
+The [peripheral](../../formats/svd.md#peripheral) owns `prependToName` and
+`appendToName`. They wrap each register name, including registers inside
+nested clusters. Cluster names and field names stay unchanged.
 
-Which name a type gets. The rule picks a name string; how that string becomes an
-identifier, and the extra per-peripheral aliases, belong to the target.
+| Register | `prependToName` | `appendToName` | Result |
+|---|---|---|---|
+| `RELOAD` | `WDT_` | absent | `WDT_RELOAD` |
+| `CTRL` | `UART_` | `_REG` | `UART_CTRL_REG` |
 
-Examples show C output so the effect is visible.
+A derived peripheral inherits each omitted prefix or suffix independently.
+In [DemoMCU](../../targets/html.md#registers-to-explore), `WDT1` keeps its own
+`RELOAD` register and inherits `WDT_` from `WDT0`, giving `WDT1.WDT_RELOAD`.
+regforge resolves `derivedFrom` and [alternate views](alternates.md) before
+applying the prefix and suffix, so references use the original names.
+
+Code: `regforge/resolve.py` (`apply_name_affixes`).
+Tests: `tests/resolve/test_name_affixes.py`.
+
+## Type names
+
+The examples below show how the C writer names types and peripheral aliases.
 
 Code: `regforge/families.py` (`family_name`, `group_families`, `_uniquify`),
 `regforge/writers/c.py` (`_type_aliases`, `_alias_map`).

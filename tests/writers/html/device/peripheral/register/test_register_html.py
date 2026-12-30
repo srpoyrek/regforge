@@ -42,8 +42,10 @@ def _placed(register=None, note=None):
 def test_it_cross_links_the_other_views_of_its_word():
     placed = PlacedRegister(_ctrl(), "DR", 0x4, None, ("RXD", "TXD"))
     html = _renderer().render(Peripheral("SPI0", 0x4000_0000), placed, FACTS)
-    assert "Shares this address with RXD, TXD" in html
-    assert "the same bits, a different layout" in html
+    assert (
+        'Shares this address with <a href="#SPI0.RXD">RXD</a>, <a href="#SPI0.TXD">TXD</a>' in html
+    )
+    assert "Each view has its own layout" in html
 
 
 def test_it_cross_links_nothing_when_its_word_has_one_view():
@@ -90,7 +92,14 @@ def test_it_contains_the_bit_map_and_the_field_table():
 def test_it_says_which_registers_share_its_address():
     placed = PlacedRegister(_ctrl(), "CTRL", 0x10, None, ("CTRL_ALT",))
     html = _renderer().render(_peripheral(), placed, FACTS)
-    assert "Shares this address with CTRL_ALT" in html
+    assert 'Shares this address with <a href="#P.CTRL_ALT">CTRL_ALT</a>' in html
+
+
+def test_alternate_links_stay_inside_the_registers_cluster():
+    placed = PlacedRegister(_ctrl(), "CH.SUB.CTRL", 0x10, None, ("RAW",))
+    html = _renderer().render(_peripheral(), placed, FACTS)
+    assert 'href="#P.CH.SUB.RAW">RAW</a>' in html
+    assert 'href="#P">P</a>' in html
 
 
 def test_it_notes_what_reading_and_writing_do():

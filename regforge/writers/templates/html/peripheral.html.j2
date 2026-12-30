@@ -1,5 +1,9 @@
 <section class="peripheral" id="{{ anchor }}">
+<a class="back" href="#rf:peripherals">‹ Peripherals</a>
 <h2>{{ name }}</h2>
+{% if description %}
+<p class="desc">{{ description }}</p>
+{% endif %}
 <div class="meta">
 <span>Base address <b class="mono">{{ base }}</b></span>
 {% if group %}
@@ -9,41 +13,52 @@
 <span>{{ affix_note }}</span>
 {% endif %}
 {% if derived_from %}
-<span>Same layout as <a href="#{{ derived_anchor }}">{{ derived_from }}</a></span>
+<span>Derived from <a href="#{{ derived_anchor }}">{{ derived_from }}</a></span>
 {% endif %}
 {% if array_note %}
 <span>{{ array_note }}</span>
 {% endif %}
 </div>
-{% if description %}
-<p class="desc">{{ description }}</p>
-{% endif %}
+{% if blocks or interrupts %}
+<div class="resources">
 {% if blocks %}
+<div>
 <h3>Address blocks</h3>
+<div class="scroll">
 <table>
 <tr><th>Offset</th><th>Size</th><th>Usage</th></tr>
 {% for block in blocks %}
 {{ block }}
 {% endfor %}
 </table>
+</div>
+</div>
 {% endif %}
 {% if interrupts %}
+<div>
 <h3>Interrupts</h3>
+<div class="scroll">
 <table>
 <tr><th>Name</th><th>Vector</th><th>Description</th></tr>
 {% for interrupt in interrupts %}
 {{ interrupt }}
 {% endfor %}
 </table>
+</div>
+</div>
+{% endif %}
+</div>
 {% endif %}
 {% if summary %}
 <h3>Registers</h3>
-<table>
+<div class="scroll">
+<table class="register-list">
 <tr><th>Offset</th><th>Register</th><th>Size</th><th>Access</th><th>Reset</th><th>Description</th></tr>
 {% for row in summary %}
 {{ row }}
 {% endfor %}
 </table>
+</div>
 {% endif %}
 {% for register in registers %}
 {{ register }}

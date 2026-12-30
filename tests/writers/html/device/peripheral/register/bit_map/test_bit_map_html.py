@@ -42,7 +42,12 @@ def test_the_bit_numbers_run_from_the_top_down():
 
 def test_the_reset_row_shows_each_bit():
     html = _render(_ctrl())
-    assert '<tr class="resets"><td>0</td><td>0</td><td>0</td><td>0</td>' in html
+    for label in ("Bit", "Field", "Reset"):
+        assert f'<th scope="row">{label}</th>' in html
+    assert (
+        '<tr class="resets"><th scope="row">Reset</th><td>0</td><td>0</td><td>0</td><td>0</td>'
+        in html
+    )
     assert "<td>1</td></tr>" in html
 
 
